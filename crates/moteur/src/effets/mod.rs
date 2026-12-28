@@ -19,6 +19,7 @@ mod inverse;
 mod limiteur;
 mod metal;
 mod miroitement;
+mod octave;
 mod phase;
 mod porte;
 mod rampe;
