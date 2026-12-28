@@ -41,6 +41,8 @@ const OUBLI: f32 = 0.03;
 /// croit que si le son se répète presque parfaitement.
 const NOTE_HAUTE: f32 = FE / 500.0;
 const EXIGENCE: f32 = 1.0;
+/// Ressemblance à partir de laquelle une mesure compte pour connaître la voix de la personne.
+const SURE: f32 = 0.6;
 /// Prix d'un passage de voyelle à consonne ou l'inverse.
 const PRIX_DU_PASSAGE: f32 = 0.5;
 /// Prix d'un changement de note, par octave, et d'un saut d'une octave juste.
@@ -221,7 +223,9 @@ impl Detecteur {
         }
         self.mesures.push_back(mesure);
         self.retenir();
-        if let Voisement::Voise(periode) = self.voisement() {
+        if let Voisement::Voise(periode) = self.voisement()
+            && plus_net > SURE
+        {
             apprendre(FE / periode);
         }
     }
@@ -281,8 +285,8 @@ fn pics(ressemblance: &Ressemblances) -> [Option<(f32, f32)>; CANDIDATS] {
         let periode = (retard as f32 + decalage) * DECIMATION as f32;
         let trop_haute = ((NOTE_HAUTE / periode - 1.0) * 5.0).clamp(0.0, 1.0);
         let sommet = sommet.min(1.0);
-        let note = sommet * (1.0 - FAVEUR_AUX_COURTES * part)
-            - EXIGENCE * trop_haute * (1.0 - sommet);
+        let note =
+            sommet * (1.0 - FAVEUR_AUX_COURTES * part) - EXIGENCE * trop_haute * (1.0 - sommet);
         let place = meilleurs
             .iter()
             .position(|m| m.is_none_or(|(autre, _)| note > autre));

@@ -9,6 +9,24 @@ use crate::{
 /// Échantillons entre l'entrée d'un son et sa sortie.
 const ATTENTE: usize = RETARD - 1;
 
+/// Voix faite de battements de gorge vifs, comme une vraie : chacun sonne puis s'éteint avant le
+/// suivant. `hauteur` donne la note, en hertz, selon le temps en secondes.
+fn battements(hauteur: impl Fn(f32) -> f32, secondes: f32) -> Vec<f32> {
+    let mut son = vec![0.0f32; echantillons(secondes)];
+    let mut place = 0.0f32;
+    while (place as usize) < son.len() {
+        let debut = place.ceil() as usize;
+        for (k, x) in son[debut..].iter_mut().take(1500).enumerate() {
+            let temps = (k as f32 + debut as f32 - place) / FE;
+            let onde = (temps * 700.0 * std::f32::consts::TAU).sin()
+                + 0.6 * (temps * 1900.0 * std::f32::consts::TAU).sin();
+            *x += 0.25 * onde * (-temps * 500.0).exp();
+        }
+        place += FE / hauteur(place / FE);
+    }
+    son
+}
+
 /// Voyelle tenue : tous les harmoniques de `frequence`, avec deux bosses de voyelle.
 fn voyelle(frequence: f32, secondes: f32) -> Vec<f32> {
     let bosse = |f: f32, centre: f32| (-((f - centre) / 300.0).powi(2)).exp();
@@ -58,7 +76,7 @@ fn hauteur_de(demi_tons: f32) -> Gorge {
 
 #[test]
 fn la_hauteur_est_bien_mesuree() {
-    for frequence in [80.0, 118.0, 163.0, 220.0, 310.0, 440.0] {
+    for frequence in [80.0, 118.0, 163.0, 220.0, 310.0, 440.0, 620.0, 880.0] {
         let mesuree = hauteur(&voyelle(frequence, 0.3));
         assert!(
             (mesuree / frequence - 1.0).abs() < 0.005,
@@ -291,4 +309,88 @@ fn une_voix_rauque_ne_ronfle_pas_comme_un_rasoir() {
     let regime = &apres[echantillons(0.4)..];
     let entre = volume_a(regime, 660.0);
     assert!(entre < volume_a(regime, 720.0) - 14.0, "{entre}");
+}
+
+#[test]
+fn une_note_tres_haute_n_est_pas_prise_pour_son_octave() {
+    // Une soprano, un enfant qui crie : pris une octave trop bas, ils ressortaient faux.
+    let (depart, montee) = (587.0, DemiTons(3.0).ratio());
+    let apres = chanter(&voyelle(depart, 1.0), &hauteur_de(3.0));
+    let regime = &apres[echantillons(0.4)..];
+    let juste = volume_a(regime, depart * montee);
+    let octave = volume_a(regime, depart * montee * 1.5);
+    assert!(octave < juste - 40.0, "{juste} {octave}");
+}
+
+#[test]
+fn chaque_periode_ne_porte_qu_un_battement() {
+    // Dans une vraie voix, l'onde est souvent la plus haute entre deux battements de la gorge.
+    // Découpée là, chaque période en contenait deux moitiés, et une voix descendue grésillait.
+    let depart = 120.0;
+    let son: Vec<f32> = battements(|_| depart, 1.0)
+        .iter()
+        .enumerate()
+        .map(|(i, x)| {
+            let angle = i as f32 / FE * depart * std::f32::consts::TAU;
+            0.4 * x - 0.3 * angle.cos() + 0.15 * (2.0 * angle).cos()
+        })
+        .collect();
+    let apres = chanter(&son, &hauteur_de(-7.0));
+    // Les battements sont vifs, l'onde est lente : la différence ne garde que les premiers.
+    let vif: Vec<f32> = apres.windows(2).map(|w| w[1] - w[0]).collect();
+    let periode = (FE / (depart * DemiTons(-7.0).ratio())) as usize;
+    for periode in vif[echantillons(0.4)..echantillons(0.9)].chunks_exact(periode) {
+        let huitiemes: Vec<f32> = periode.chunks(periode.len() / 8).map(volume).collect();
+        let fort = (0..8)
+            .max_by(|a, b| huitiemes[*a].total_cmp(&huitiemes[*b]))
+            .unwrap();
+        // Loin du battement, il ne reste que la fin de sa résonance.
+        let creux = (3..7)
+            .map(|k| huitiemes[(fort + k) % 8])
+            .fold(f32::MIN, f32::max);
+        assert!(creux < huitiemes[fort] - 8.5, "{huitiemes:?}");
+    }
+}
+
+#[test]
+fn une_voix_qui_glisse_reste_aussi_nette() {
+    // La note monte et descend comme dans une phrase. Sans rien changer, on doit retrouver la même
+    // voix, à un petit décalage près : deux grains qui se croisent à côté feraient du grain.
+    let voix = battements(|t| 150.0 + 60.0 * (t * 9.0).sin(), 1.2);
+    let apres = chanter(&voix, &Gorge::default());
+    for debut in (echantillons(0.4)..echantillons(1.0)).step_by(1200) {
+        let attendu = &voix[debut..debut + 1200];
+        let ecart = |decalage: usize| {
+            let rendu = &apres[debut + decalage..];
+            let difference: Vec<f32> = attendu.iter().zip(rendu).map(|(a, b)| a - b).collect();
+            volume(&difference) - volume(attendu)
+        };
+        let mieux = (ATTENTE - 400..ATTENTE + 400)
+            .map(ecart)
+            .fold(f32::MAX, f32::min);
+        assert!(mieux < -7.0, "{debut} : {mieux}");
+    }
+}
+
+#[test]
+fn les_aigus_d_une_note_claire_montent_avec_elle() {
+    // Une voix chantée a des harmoniques jusque dans l'air. Restées à l'ancienne note, elles
+    // sonnaient faux au-dessus de la nouvelle.
+    let depart = 400.0;
+    let voix: Vec<f32> = (0..echantillons(1.0))
+        .map(|i| {
+            let temps = i as f64 / f64::from(FE) * std::f64::consts::TAU;
+            (1..=22)
+                .map(|k| (f64::from(k) * depart * temps).cos() as f32)
+                .sum::<f32>()
+                * 0.02
+        })
+        .collect();
+    let apres = chanter(&voix, &hauteur_de(3.0));
+    let regime = &apres[echantillons(0.4)..];
+    let depart = depart as f32;
+    // 7200 Hz est l'harmonique 18 de l'ancienne note, et entre deux harmoniques de la nouvelle.
+    let ancienne = volume_a(regime, 18.0 * depart);
+    let nouvelle = volume_a(regime, 15.0 * depart * DemiTons(3.0).ratio());
+    assert!(nouvelle > ancienne + 25.0, "{ancienne} {nouvelle}");
 }

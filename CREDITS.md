@@ -42,6 +42,14 @@ Les autres bruitages et les ambiances sont calculés par Runavox.
 
 Extraits de lectures de [LibriVox](https://librivox.org), domaine public.
 
+## Méthodes
+
+La hauteur de la voix est suivie selon RAPT (David Talkin, *A Robust Algorithm for Pitch Tracking*,
+1995), réécrit pour Runavox. Le changement de hauteur a été mesuré contre
+[WORLD](https://github.com/mmorise/World), [Rubber Band](https://breakfastquay.com/rubberband/) et
+[Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch), dont aucun code
+n'est repris.
+
 ## Bibliothèques
 
 egui, cpal, nnnoiseless (RNNoise), symphonia, resvg, ureq et les autres paquets Rust listés dans

@@ -72,6 +72,8 @@ impl Contexte<'_> {
 pub(super) struct Reperes {
     places: [f64; 32],
     suivante: usize,
+    /// Où tombera la prochaine période.
+    a_venir: f64,
 }
 
 impl Reperes {
@@ -83,13 +85,9 @@ impl Reperes {
     /// Période de la voix principale la plus proche, si elle est à moins de `jeu`.
     fn caler(&self, place: f64, jeu: f64) -> f64 {
         let ecart = |p: f64| (p - place).abs();
-        let proche =
-            self.places.into_iter().fold(
-                f64::MIN,
-                |mieux, p| {
-                    if ecart(p) < ecart(mieux) { p } else { mieux }
-                },
-            );
+        let proche = self.places.into_iter().fold(self.a_venir, |mieux, p| {
+            if ecart(p) < ecart(mieux) { p } else { mieux }
+        });
         if ecart(proche) < jeu { proche } else { place }
     }
 }
@@ -197,6 +195,9 @@ impl Tete {
             self.descente = grain.descente;
             self.pas = grain.pas;
             self.prochain += grain.pas as f64;
+            if self.principale {
+                reperes.a_venir = self.prochain;
+            }
         }
     }
 
@@ -226,7 +227,10 @@ impl Tete {
         if marque.voisee {
             let frequence = self.frequence(contexte, couche, marque.periode);
             grain.pas = (FE / (frequence * contexte.vibrato)).clamp(40.0, 2400.0);
-            grain.descente = (marque.periode / self.etirement).min(DEMI_GRAIN_MAX);
+            let entiere = marque.periode / self.etirement;
+            // Serrés pour monter, des grains entiers mordraient chacun sur le battement du voisin :
+            // le volume en palpiterait.
+            grain.descente = entiere.min(0.5 * (entiere + grain.pas)).min(DEMI_GRAIN_MAX);
             // Des grains plus serrés s'ajoutent davantage : on garde le même volume.
             grain.gain = (grain.pas / grain.descente).sqrt().clamp(0.45, 1.5);
         }
