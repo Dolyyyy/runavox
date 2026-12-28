@@ -107,6 +107,8 @@ pub(super) struct Tete {
     /// Vitesse de lecture en cours : au-dessus de 1, un corps plus petit.
     etirement: f32,
     principale: bool,
+    /// Glissement du dernier repère lu.
+    glissement: f64,
     note_chantee: Hertz,
     justesse: Derive,
     flottement: Derive,
@@ -122,6 +124,7 @@ impl Tete {
             faibles: 0,
             etirement: 1.0,
             principale: rang == 0,
+            glissement: 0.0,
             note_chantee: Hertz(0.0),
             justesse: Derive::new(graine),
             flottement: Derive::new(graine.rotate_left(13)),
@@ -159,6 +162,9 @@ impl Tete {
         }
         while self.prochain <= fin {
             let (marque, voisin) = marques.autour(self.prochain);
+            // Le repère a glissé vers le battement : la fenêtre le suit, pas la note.
+            self.prochain += (marque.glissement - self.glissement) / f64::from(self.etirement);
+            self.glissement = marque.glissement;
             if calee && marque.voisee {
                 self.prochain = reperes.caler(self.prochain, (self.pas * JEU) as f64);
             } else if self.principale {
@@ -174,7 +180,10 @@ impl Tete {
             grain.gain *= couche.volume.0;
             let lecture = Lecture {
                 repere: marque.position,
-                voisin: voisin.map(|(voisin, part)| (voisin.position, part)),
+                voisin: voisin.map(|(voisin, part)| {
+                    let glissement = voisin.glissement - marque.glissement;
+                    (voisin.position - glissement, part)
+                }),
                 etirement: self.etirement,
             };
             grain.poser(

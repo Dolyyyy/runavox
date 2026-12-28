@@ -9,6 +9,8 @@ use std::collections::VecDeque;
 /// Écart entre deux repères quand la voix n'a pas de hauteur : 5 ms.
 pub(super) const PERIODE_SOURDE: f32 = 240.0;
 const MAX_MARQUES: usize = 160;
+/// Part du chemin faite à chaque période pour revenir sur le battement de la gorge.
+const RAPPEL: f64 = 0.3;
 
 /// Repère d'une période.
 #[derive(Clone, Copy, Debug)]
@@ -16,6 +18,9 @@ pub(super) struct Marque {
     pub position: f64,
     pub periode: f32,
     pub voisee: bool,
+    /// Chemin fait en tout par les repères pour rester sur les battements de la gorge, en
+    /// échantillons. Il ne doit pas s'entendre dans la note.
+    pub glissement: f64,
 }
 
 pub(super) struct Marques(VecDeque<Marque>);
@@ -27,6 +32,7 @@ impl Marques {
             position: 0.0,
             periode: PERIODE_SOURDE,
             voisee: false,
+            glissement: 0.0,
         });
         Self(marques)
     }
@@ -76,21 +82,26 @@ impl Marques {
             if visee > limite {
                 break;
             }
-            let position = match (voisee, derniere.voisee) {
-                (true, true) => caler_sur(son, derniere.position, visee, periode),
-                (true, false) => plus_fort(son, visee, periode),
-                (false, _) => visee,
-            };
-            let ecart = if voisee && derniere.voisee {
-                (position - derniere.position) as f32
-            } else {
-                periode
-            };
-            self.0.push_back(Marque {
-                position,
-                periode: ecart.clamp(PERIODE_MIN * 0.8, PERIODE_MAX * 1.2),
+            let mut marque = Marque {
+                position: visee,
+                periode,
                 voisee,
-            });
+                glissement: derniere.glissement,
+            };
+            if voisee && derniere.voisee {
+                let position = caler_sur(son, derniere.position, visee, periode);
+                let ecart = (position - derniere.position) as f32;
+                marque.periode = ecart.clamp(PERIODE_MIN * 0.8, PERIODE_MAX * 1.2);
+                let glissement = RAPPEL * vers_le_battement(son, position, marque.periode);
+                marque.position = position + glissement;
+                marque.glissement += glissement;
+            } else if voisee {
+                // Deux fois : le premier regard peut tomber à cheval sur deux battements.
+                for _ in 0..2 {
+                    marque.position += vers_le_battement(son, marque.position, periode);
+                }
+            }
+            self.0.push_back(marque);
             if self.0.len() > MAX_MARQUES {
                 self.0.pop_front();
             }
@@ -126,16 +137,33 @@ fn caler_sur(son: &Anneau, precedente: f64, visee: f64, periode: f32) -> f64 {
     (base + fin) as f64 + sommet as f64 + reste
 }
 
-/// Début d'une voyelle : on se cale sur le plus fort de la première période.
-fn plus_fort(son: &Anneau, visee: f64, periode: f32) -> f64 {
-    let base = visee.round() as i64;
-    let jeu = (periode * 0.5) as i64;
-    let score = |d: i64| {
-        (-8..=8)
-            .map(|k| son.a_ou_zero(base + d + k).abs())
-            .sum::<f32>()
-    };
-    (base + meilleur((-jeu..=jeu).step_by(2), score)) as f64
+/// Chemin d'un endroit de la voix au battement de la gorge le plus proche, là où la période a le plus
+/// d'énergie. Une période découpée entre deux battements en contiendrait deux moitiés : reposées
+/// plus loin l'une de l'autre, elles font entendre l'ancienne note sous la nouvelle.
+fn vers_le_battement(son: &Anneau, position: f64, periode: f32) -> f64 {
+    let demi = (periode * 0.5) as i64;
+    let base = position.round() as i64;
+    // Sur un cercle d'une période, le centre de gravité de l'énergie donne la place du battement.
+    let (pas_sinus, pas_cosinus) = (std::f32::consts::TAU / periode).sin_cos();
+    let (mut sinus, mut cosinus) = (std::f32::consts::TAU * -demi as f32 / periode).sin_cos();
+    let (mut est, mut nord, mut total) = (0.0f32, 0.0f32, 1e-12f32);
+    let mut avant = son.a_ou_zero(base - demi - 1);
+    for k in -demi..=demi {
+        let x = son.a_ou_zero(base + k);
+        // La différence de deux échantillons : le battement est vif, le reste de la période est lent.
+        let energie = (x - avant) * (x - avant);
+        avant = x;
+        est += energie * cosinus;
+        nord += energie * sinus;
+        total += energie;
+        (sinus, cosinus) = (
+            sinus * pas_cosinus + cosinus * pas_sinus,
+            cosinus * pas_cosinus - sinus * pas_sinus,
+        );
+    }
+    // Une note presque pure n'a pas de battement : rien à chercher.
+    let nettete = ((est.hypot(nord) / total - 0.05) * 6.0).clamp(0.0, 1.0);
+    f64::from(nord.atan2(est) / std::f32::consts::TAU * periode * nettete)
 }
 
 /// Premier essai au meilleur score.
