@@ -24,7 +24,7 @@ enum Commande {
     /// Vérifie le paquet VB-CABLE embarqué, sans rien installer.
     #[cfg(windows)]
     Deballage,
-    /// Écrit l'icône de l'appli au format de Windows.
+    /// Écrit l'icône de l'exe (`.ico`) ou le logo (`.png`).
     Icone(PathBuf),
 }
 
@@ -155,17 +155,11 @@ fn deballage() -> String {
     }
 }
 
-/// Un fichier `.ico` : un en-tête, une entrée, puis un PNG de 256 pixels.
+/// L'icône de l'exe, ou le logo du README si le fichier demandé est un PNG.
 fn ecrire_icone(fichier: &Path) -> Result<(), String> {
-    const COTE: u32 = 256;
-    const DEBUT_IMAGE: u32 = 22;
-    let png = ui::png(&ui::icone_appli(COTE), COTE, COTE).ok_or("icône illisible")?;
-    // Une image ; 256 s'écrit 0 ; 1 plan, 32 bits par pixel.
-    let mut icone = vec![0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 32, 0];
-    icone.extend((png.len() as u32).to_le_bytes());
-    icone.extend(DEBUT_IMAGE.to_le_bytes());
-    icone.extend(png);
-    std::fs::write(fichier, icone)
+    let logo = fichier.extension().is_some_and(|e| e == "png");
+    let image = if logo { ui::logo() } else { ui::ico() };
+    std::fs::write(fichier, image.ok_or("icône illisible")?)
         .map_err(|erreur| format!("impossible d'écrire {} ({erreur})", fichier.display()))
 }
 
@@ -182,13 +176,12 @@ mod tests {
     }
 
     #[test]
-    fn l_icone_annonce_la_bonne_taille() {
+    fn l_extension_choisit_entre_l_icone_et_le_logo() {
         let dossier = DossierProvisoire::new("icone");
-        let fichier = dossier.chemin().join("app.ico");
-        ecrire_icone(&fichier).unwrap();
-        let icone = std::fs::read(&fichier).unwrap();
-        let taille = u32::from_le_bytes(icone[14..18].try_into().unwrap());
-        assert_eq!(taille as usize, icone.len() - 22);
-        assert_eq!(&icone[22..26], b"\x89PNG");
+        for (nom, debut) in [("app.ico", &[0, 0, 1, 0]), ("logo.png", b"\x89PNG")] {
+            let fichier = dossier.chemin().join(nom);
+            ecrire_icone(&fichier).unwrap();
+            assert!(std::fs::read(&fichier).unwrap().starts_with(debut), "{nom}");
+        }
     }
 }

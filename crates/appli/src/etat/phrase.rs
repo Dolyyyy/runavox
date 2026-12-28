@@ -34,7 +34,6 @@ impl Etat {
         self.ordre(Ordre::JouerPhrase(Box::new(lecture)));
     }
 
-    #[allow(dead_code, reason = "attend son bouton dans l'interface")]
     pub fn effacer_phrase(&self) {
         self.ordre(Ordre::CouperPhrase);
         *verrou(&self.phrase) = None;

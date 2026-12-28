@@ -7,14 +7,15 @@ mod communaute;
 #[cfg(test)]
 mod essais;
 mod etat;
+mod interface;
 mod maj;
 mod phrase;
 mod reseau;
 mod touches;
-mod ui;
 
 use eframe::egui;
 use etat::{Dossier, Etat, Instance};
+use interface as ui;
 use runavox_moteur::{ancien as params, effets, noeuds, psola, sons, voix};
 use std::time::Duration;
 
