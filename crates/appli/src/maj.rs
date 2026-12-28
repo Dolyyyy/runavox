@@ -3,10 +3,13 @@
 //!
 //! Chaque version publiée sur GitHub porte `Runavox.exe` et `version.json` (numéro, taille,
 //! empreinte SHA-256). Rien n'est lancé si l'empreinte ne correspond pas.
-use crate::reseau;
+use crate::reseau::{GitHub, Limites, Source};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const DEPOT: &str = "https://github.com/Dolyyyy/runavox";
@@ -50,11 +53,14 @@ pub fn plus_recente(candidate: &str, actuelle: &str) -> bool {
 }
 
 pub fn chercher() -> Result<Option<Annonce>, String> {
-    let brut = reseau::lire(
+    let limites = Limites {
+        octets: 16 * 1024,
+        duree: Duration::from_secs(6),
+    };
+    let brut = GitHub.lire(
         &format!("{DEPOT}/releases/latest/download/version.json"),
-        16 * 1024,
-        6,
-        |_| {},
+        limites,
+        &|_| {},
     )?;
     let a: Annonce =
         serde_json::from_slice(&brut).map_err(|_| "annonce de version illisible".to_string())?;
@@ -83,11 +89,14 @@ pub fn installer(a: &Annonce, suivi: impl Fn(u8)) -> Result<(), String> {
     if a.taille > TAILLE_MAX || numero(&a.version).is_none() {
         return Err("annonce de version anormale".into());
     }
-    let exe = reseau::lire(
+    let limites = Limites {
+        octets: a.taille + 1,
+        duree: Duration::from_secs(300),
+    };
+    let exe = GitHub.lire(
         &format!("{DEPOT}/releases/download/v{}/Runavox.exe", a.version),
-        a.taille + 1,
-        300,
-        |n| suivi((n * 100 / a.taille.max(1)).min(100) as u8),
+        limites,
+        &|n| suivi((n * 100 / a.taille.max(1)).min(100) as u8),
     )?;
     verifier(a, &exe)?;
     remplacer(&std::env::current_exe().map_err(|e| e.to_string())?, &exe)

@@ -1,6 +1,13 @@
 //! Ce dont plusieurs tests ont besoin.
+use crate::{
+    etat::Dossier,
+    reseau::{Limites, Source},
+};
 use runavox_moteur::unites::FREQUENCE;
-use std::path::{Path, PathBuf};
+use std::{
+    cell::Cell,
+    path::{Path, PathBuf},
+};
 
 /// Dossier à part, effacé à la fin du test.
 pub struct DossierProvisoire(PathBuf);
@@ -15,11 +22,61 @@ impl DossierProvisoire {
     pub fn chemin(&self) -> &Path {
         &self.0
     }
+    pub fn donnees(&self) -> Dossier {
+        Dossier::ouvrir(self.0.clone())
+    }
 }
 
 impl Drop for DossierProvisoire {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Un Internet avec un seul fichier, ou coupé.
+pub struct FausseSource {
+    fichier: Option<(String, Vec<u8>)>,
+    demandes: Cell<u32>,
+}
+
+impl FausseSource {
+    /// Répond aux adresses qui finissent par `fin`.
+    pub fn avec(fin: &str, contenu: &[u8]) -> Self {
+        Self {
+            fichier: Some((fin.into(), contenu.into())),
+            demandes: Cell::new(0),
+        }
+    }
+    pub fn coupee() -> Self {
+        Self {
+            fichier: None,
+            demandes: Cell::new(0),
+        }
+    }
+    pub fn demandes(&self) -> u32 {
+        self.demandes.get()
+    }
+}
+
+impl Source for FausseSource {
+    fn lire(
+        &self,
+        adresse: &str,
+        limites: Limites,
+        suivi: &dyn Fn(u64),
+    ) -> Result<Vec<u8>, String> {
+        self.demandes.set(self.demandes.get() + 1);
+        match &self.fichier {
+            Some((fin, contenu)) if adresse.ends_with(fin.as_str()) => {
+                if contenu.len() as u64 > limites.octets {
+                    return Err("Le fichier est plus gros que prévu.".into());
+                }
+                suivi(contenu.len() as u64);
+                Ok(contenu.clone())
+            }
+            Some(_) => Err("GitHub ne répond pas comme prévu (404).".into()),
+            None => Err("Pas de connexion à GitHub.".into()),
+        }
     }
 }
 
