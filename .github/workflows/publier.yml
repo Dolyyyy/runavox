@@ -77,3 +77,27 @@ jobs:
           bash .github/scripts/version.sh notes "$VERSION" > notes.md
           gh release create "v$VERSION" sortie/Runavox.exe sortie/version.json \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Runavox $VERSION" --notes-file notes.md
+
+  verification:
+    name: Ce que les gens téléchargent
+    needs: [version, publication]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Les mêmes adresses que le bouton du README et que la mise à jour de l'appli.
+      - name: Compare l'exe en ligne à sa fiche
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          PAGE: ${{ github.server_url }}/${{ github.repository }}/releases/latest/download
+        run: |
+          prendre() { curl --fail --silent --show-error --location --retry 5 --retry-all-errors -o "$1" "$PAGE/$1"; }
+          for essai in 1 2 3 4 5 6; do
+            prendre version.json
+            [ "$(jq -r .version version.json)" = "$VERSION" ] && break
+            sleep 10
+          done
+          prendre Runavox.exe
+          [ "$(jq -r .version version.json)" = "$VERSION" ] || { echo "::error::la dernière version en ligne n'est pas la $VERSION"; exit 1; }
+          echo "$(jq -r .sha256 version.json)  Runavox.exe" | sha256sum --check
+          [ "$(jq -r .taille version.json)" = "$(stat -c %s Runavox.exe)" ] || { echo "::error::taille différente"; exit 1; }
+          echo "Runavox $VERSION est en ligne et identique à ce qui a été compilé." >> "$GITHUB_STEP_SUMMARY"

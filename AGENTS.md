@@ -78,6 +78,8 @@ ou au présent : `feat(labo): ajoute les flèches pour changer d'effet`.
   et `chore` ne publient rien.
 - Un push sur `main` publie tout seul la version, et l'appli de tout le monde se met à jour. Ne pas
   toucher au numéro dans `Cargo.toml` : il est posé par GitHub Actions.
+- `publier.yml` fait tout : contrôles, exe, preuve de fabrication, page de version, puis il retélécharge
+  l'exe en ligne pour le comparer. Le titre d'une PR est contrôlé, car il devient une nouveauté.
 - Pas de ligne de signature d'outil dans les commits ni dans les PR.
 
 ## Interdits
