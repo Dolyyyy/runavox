@@ -43,7 +43,9 @@ jobs:
             [[ $nom =~ ^[a-z0-9-]+$ ]] || { echo "nom de fichier inattendu" >&2; exit 1; }
             echo "nom=$nom" >> "$GITHUB_OUTPUT"
           else
+            # L'outil n'affiche que ses propres phrases, jamais le contenu du ticket.
             cat erreur.txt >&2
+            { echo "raison<<FIN"; head -c 300 erreur.txt; echo; echo "FIN"; } >> "$GITHUB_OUTPUT"
           fi
       - name: Enregistre la voix
         if: steps.voix.outputs.nom != ''
@@ -61,14 +63,15 @@ jobs:
           git push origin HEAD:main
           gh issue close "$NUMERO" --reason completed \
             --comment "Merci ! Ta voix arrive chez tout le monde dans l'heure, dans la catégorie Communauté."
-      - name: Prévient si la voix est illisible
+      - name: Explique pourquoi la voix est refusée
         if: steps.voix.outputs.nom == ''
         env:
           GH_TOKEN: ${{ github.token }}
+          RAISON: ${{ steps.voix.outputs.raison }}
           NUMERO: ${{ github.event.issue.number }}
         run: |
           gh issue edit "$NUMERO" --remove-label acceptée
-          gh issue comment "$NUMERO" --body "Je n'arrive pas à lire le code de cette voix. Dans Runavox, refais « Copier le code » et colle-le en entier dans la case du ticket."
+          gh issue comment "$NUMERO" --body "Je n'ai pas pu ajouter cette voix ($RAISON). Corrige le ticket, puis un mainteneur remettra l'étiquette."
           exit 1
 
   catalogue:
