@@ -15,13 +15,39 @@ const PLANCHER: f32 = -9.0;
 /// Nombre de mesures au-delà duquel on connaît bien la personne.
 const BIEN_CONNUE: u32 = 1250;
 
-static HABITUDE: AtomicU32 = AtomicU32::new(0);
-static MESURES: AtomicU32 = AtomicU32::new(1);
+struct Memoire {
+    /// Hauteur apprise, rangée par ses bits ; hors des bornes d'une voix tant qu'on ne sait rien.
+    hauteur: AtomicU32,
+    mesures: AtomicU32,
+}
+
+impl Memoire {
+    const fn new() -> Self {
+        Self {
+            hauteur: AtomicU32::new(0),
+            mesures: AtomicU32::new(1),
+        }
+    }
+}
+
+/// Une seule personne parle dans l'appli : toutes les voix partagent ce qu'on sait d'elle.
+#[cfg(not(test))]
+fn memoire<R>(lire: impl FnOnce(&Memoire) -> R) -> R {
+    static MEMOIRE: Memoire = Memoire::new();
+    lire(&MEMOIRE)
+}
+
+/// Les tests tournent en même temps, avec des personnes différentes : chacun la sienne.
+#[cfg(test)]
+fn memoire<R>(lire: impl FnOnce(&Memoire) -> R) -> R {
+    thread_local!(static MEMOIRE: Memoire = const { Memoire::new() });
+    MEMOIRE.with(lire)
+}
 
 /// Hauteur habituelle, en hertz ; la référence des personnages tant qu'on ne la connaît pas.
 #[must_use]
 pub fn habitude() -> f32 {
-    let hauteur = f32::from_bits(HABITUDE.load(Relaxed));
+    let hauteur = f32::from_bits(memoire(|m| m.hauteur.load(Relaxed)));
     if (60.0..=500.0).contains(&hauteur) {
         hauteur
     } else {
@@ -47,16 +73,18 @@ pub(super) fn adapter(hauteur: DemiTons, adaptation: Part, habitude: f32) -> Dem
 
 /// Reprend une hauteur apprise auparavant.
 pub fn fixer_habitude(hauteur: f32) {
-    HABITUDE.store(hauteur.to_bits(), Relaxed);
-    MESURES.store(BIEN_CONNUE, Relaxed);
+    memoire(|m| {
+        m.hauteur.store(hauteur.to_bits(), Relaxed);
+        m.mesures.store(BIEN_CONNUE, Relaxed);
+    });
 }
 
 /// Tient compte d'une mesure : vite au début, puis très lentement.
 pub(super) fn apprendre(mesure: f32) {
-    let poids = (1.0 / MESURES.fetch_add(1, Relaxed) as f32).clamp(0.0008, 0.05);
+    let poids = (1.0 / memoire(|m| m.mesures.fetch_add(1, Relaxed)) as f32).clamp(0.0008, 0.05);
     let actuelle = habitude();
     let nouvelle = actuelle * (mesure / actuelle).powf(poids);
-    HABITUDE.store(nouvelle.to_bits(), Relaxed);
+    memoire(|m| m.hauteur.store(nouvelle.to_bits(), Relaxed));
 }
 
 #[cfg(test)]
@@ -113,6 +141,13 @@ mod tests {
                 assert!((b - a).abs() < 1.4, "{habitude} {pas} : {a} {b}");
             }
         }
+    }
+
+    #[test]
+    fn une_autre_personne_ailleurs_ne_change_pas_l_habitude_d_un_test() {
+        fixer_habitude(110.0);
+        std::thread::spawn(|| fixer_habitude(220.0)).join().unwrap();
+        assert!((habitude() - 110.0).abs() < 1e-3);
     }
 
     #[test]
