@@ -6,7 +6,7 @@ use crate::{
     interface::{
         Contexte,
         cadrans::curseur,
-        composants::{Bouton, bloc},
+        composants::{Bouton, bloc, option},
         theme::{GRIS, gras, texte},
     },
     maj,
@@ -32,18 +32,26 @@ pub fn afficher(ui: &mut Ui, contexte: &mut Contexte) {
     let mut reglages = contexte.etat.r().clone();
     let mut change = Change::default();
     ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-        ui.columns(2, |colonnes| {
+        // Trois colonnes en plein écran, deux sinon.
+        let nombre = if ui.available_width() > 1250.0 { 3 } else { 2 };
+        let (milieu, fin) = (nombre / 3, nombre - 1);
+        ui.columns(nombre, |colonnes| {
             bloc(&mut colonnes[0], "Appareils", |ui| {
                 change.appareils = appareils(ui, contexte, &mut reglages);
             });
-            bloc(&mut colonnes[0], "Son", |ui| {
-                change.valeurs = son(ui, &mut reglages);
+            bloc(&mut colonnes[milieu], "Son", |ui| {
+                change.valeurs |= son(ui, &mut reglages);
             });
-            bloc(&mut colonnes[1], "Raccourcis", |ui| {
+            bloc(&mut colonnes[fin], "Raccourcis", |ui| {
                 raccourcis(ui, contexte);
             });
-            bloc(&mut colonnes[1], "À propos", |ui| a_propos(ui, contexte));
-        })
+            bloc(&mut colonnes[fin - milieu], "Mises à jour", |ui| {
+                change.valeurs |= mises_a_jour(ui, &mut reglages);
+            });
+            bloc(&mut colonnes[fin], "À propos", |ui| {
+                a_propos(ui, contexte);
+            });
+        });
     });
     if change.valeurs || change.appareils {
         recopier(&mut contexte.etat.r(), reglages);
@@ -173,22 +181,23 @@ fn son(ui: &mut Ui, reglages: &mut Reglages) -> bool {
     ] {
         change |= curseur(ui, reglage, valeur, reglage.defaut);
     }
-    for (coche, texte) in [
-        (
-            &mut reglages.anti_bruit,
-            "Enlever le bruit de fond (clavier, ventilateur)",
-        ),
-        (
-            &mut reglages.sons_micro,
-            "Envoyer les bruitages dans le jeu",
-        ),
-        (
-            &mut reglages.maj_auto,
-            "Me mettre à jour tout seul au démarrage",
-        ),
-    ] {
-        change |= ui.checkbox(coche, texte).changed();
-    }
+    ui.add_space(4.0);
+    let bruit = "Enlever le bruit de fond (clavier, ventilateur)";
+    change |= option(ui, bruit, &mut reglages.anti_bruit);
+    let envoi = "Envoyer les bruitages dans le jeu";
+    change |= option(ui, envoi, &mut reglages.sons_micro);
+    change
+}
+
+fn mises_a_jour(ui: &mut Ui, reglages: &mut Reglages) -> bool {
+    let nom = "Installer les mises à jour au démarrage";
+    let change = option(ui, nom, &mut reglages.maj_auto);
+    let suite = if reglages.maj_auto {
+        "Runavox se met à jour en s'ouvrant, jamais pendant que tu joues."
+    } else {
+        "Runavox te prévient quand une version sort, et tu choisis quand l'installer."
+    };
+    ui.label(RichText::new(suite).font(texte(14.0)).color(GRIS));
     change
 }
 

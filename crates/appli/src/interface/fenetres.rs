@@ -8,7 +8,7 @@ use super::{
 use crate::{
     communaute,
     etat::Etat,
-    voix::{self, Categorie, Voix},
+    voix::{self, Categorie, DESCRIPTION_MAX, NOM_MAX, Voix},
 };
 use eframe::egui::{
     self, ComboBox, Frame, Id, Key, Margin, Modal, OpenUrl, RichText, Stroke, TextEdit, TextStyle,
@@ -30,6 +30,7 @@ pub enum Fenetre {
     Proposer {
         id: String,
         pseudo: String,
+        description: String,
         categorie: Categorie,
     },
 }
@@ -53,6 +54,12 @@ impl Suite {
 }
 
 impl Fenetre {
+    pub fn coller() -> Self {
+        Self::Coller {
+            code: String::new(),
+        }
+    }
+
     pub fn renommer(voix: &Voix) -> Self {
         Self::Renommer {
             id: voix.id.clone(),
@@ -64,6 +71,7 @@ impl Fenetre {
         Self::Proposer {
             id: voix.id.clone(),
             pseudo: etat.r().pseudo.clone(),
+            description: voix.description.clone(),
             categorie: Categorie::Creatures,
         }
     }
@@ -76,8 +84,17 @@ impl Fenetre {
             Self::Proposer {
                 id,
                 pseudo,
+                description,
                 categorie,
-            } => proposer(ui, etat, icones, id, pseudo, categorie),
+            } => {
+                let choix = proposer(ui, icones, pseudo, description, categorie);
+                if choix == Some(true)
+                    && let Some(adresse) = preparer(etat, id, pseudo, description, *categorie)
+                {
+                    ui.ctx().open_url(OpenUrl::new_tab(adresse));
+                }
+                Suite::fermer_si(choix.is_some())
+            }
         }
     }
 }
@@ -107,9 +124,13 @@ fn entete(ui: &mut Ui, texte: impl Into<String>) {
 }
 
 fn champ(ui: &mut Ui, saisie: &mut String) -> egui::Response {
+    champ_long(ui, saisie, NOM_MAX)
+}
+
+fn champ_long(ui: &mut Ui, saisie: &mut String, lettres: usize) -> egui::Response {
     ui.add(
         TextEdit::singleline(saisie)
-            .char_limit(32)
+            .char_limit(lettres)
             .desired_width(f32::INFINITY)
             .margin(Margin::symmetric(12, 8)),
     )
@@ -188,55 +209,59 @@ fn supprimer(ui: &mut Ui, etat: &Etat, icones: &Icones, cible: &Cible, nom: &str
     Suite::fermer_si(choix.is_some())
 }
 
+/// Le formulaire. Rend le bouton cliqué.
 fn proposer(
     ui: &mut Ui,
-    etat: &Etat,
     icones: &Icones,
-    id: &str,
     pseudo: &mut String,
+    description: &mut String,
     categorie: &mut Categorie,
-) -> Suite {
-    entete(ui, "Proposer à la communauté");
-    let aide = "Une page GitHub s'ouvre, déjà remplie : vérifie, puis envoie. \
-                Il faut un compte GitHub gratuit. Ta voix sera publique.";
+) -> Option<bool> {
+    entete(ui, "Proposer à tous");
+    let aide = "Une page GitHub s'ouvre, déjà remplie : vérifie et envoie. Il te faut un compte, \
+                c'est gratuit. Une fois acceptée, ta voix arrive chez tous les joueurs.";
     ui.label(RichText::new(aide).color(GRIS));
-    ui.label("Ton pseudo, affiché avec la voix");
-    champ(ui, pseudo);
-    ui.label("Catégorie");
-    ComboBox::from_id_salt("categorie")
-        .width(200.0)
-        .selected_text(categorie.nom())
-        .show_ui(ui, |ui| {
-            for possible in Categorie::DES_FICHES {
-                ui.selectable_value(categorie, possible, possible.nom());
-            }
-        });
+    ui.add_space(4.0);
+    ui.label("Ta voix en une phrase");
+    champ_long(ui, description, DESCRIPTION_MAX);
+    ui.columns(2, |colonnes| {
+        colonnes[0].label("Ton pseudo, affiché avec la voix");
+        champ(&mut colonnes[0], pseudo);
+        colonnes[1].label("Catégorie");
+        let largeur = colonnes[1].available_width();
+        ComboBox::from_id_salt("categorie")
+            .width(largeur)
+            .selected_text(categorie.nom())
+            .show_ui(&mut colonnes[1], |ui| {
+                for possible in Categorie::DES_FICHES {
+                    ui.selectable_value(categorie, possible, possible.nom());
+                }
+            });
+    });
+    ui.add_space(6.0);
     let ouvrir = Bouton::new("Ouvrir GitHub").icone(icones::PARTAGER);
-    let choix = choisir(ui, icones, ouvrir, "Annuler");
-    if choix == Some(true)
-        && let Some(adresse) = adresse_de_proposition(etat, id, pseudo.trim(), *categorie)
-    {
-        ui.ctx().open_url(OpenUrl::new_tab(adresse));
-    }
-    Suite::fermer_si(choix.is_some())
+    choisir(ui, icones, ouvrir, "Annuler")
 }
 
-/// Retient le pseudo pour la prochaine fois, et prépare le ticket.
-fn adresse_de_proposition(
+/// Retient ce qui vient d'être écrit, et donne l'adresse du ticket déjà rempli.
+fn preparer(
     etat: &Etat,
     id: &str,
     pseudo: &str,
+    description: &str,
     categorie: Categorie,
 ) -> Option<String> {
     let voix = {
         let mut reglages = etat.r();
-        reglages.pseudo = pseudo.into();
-        reglages.mes_voix.iter().find(|v| v.id == id).cloned()
+        reglages.pseudo = pseudo.trim().into();
+        let voix = reglages.mes_voix.iter_mut().find(|voix| voix.id == id)?;
+        voix.description = description.trim().into();
+        voix.clone()
     };
     etat.sauver();
-    let voix = Voix {
-        auteur: pseudo.into(),
-        ..voix?
+    let signee = Voix {
+        auteur: pseudo.trim().into(),
+        ..voix
     };
-    Some(communaute::proposer(&voix, categorie.nom()))
+    Some(communaute::proposer(&signee, categorie.nom()))
 }

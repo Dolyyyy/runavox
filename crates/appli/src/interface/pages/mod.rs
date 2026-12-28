@@ -1,6 +1,9 @@
 //! Les pages du milieu.
 mod bruitages;
+mod carte;
+mod grille;
 mod reglages;
+mod vide;
 mod voix;
 
 pub use bruitages::PageBruitages;

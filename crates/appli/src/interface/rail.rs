@@ -1,17 +1,14 @@
 //! Le rail de gauche : le nom de l'appli, les pages, et l'état du son.
 use super::{
     Contexte, Page,
-    composants::{Bouton, carre},
+    composants::carre,
     icones,
     theme::{CARTE, GRIS, OR, PARCHEMIN, ROUGE, VERT, gras, texte, titre, voile},
 };
-use crate::{
-    etat::EtatAudio,
-    maj::{self, Etape},
-};
+use crate::etat::EtatAudio;
 use eframe::egui::{
-    Align, Align2, Color32, CursorIcon, Frame, Layout, Margin, Panel, ProgressBar, RichText, Sense,
-    Stroke, Ui, Vec2, pos2, vec2,
+    Align, Align2, Color32, CursorIcon, Frame, Layout, Margin, Panel, RichText, Sense, Ui, Vec2,
+    pos2, vec2,
 };
 
 impl Page {
@@ -46,7 +43,6 @@ pub fn afficher(ui: &mut Ui, contexte: &mut Contexte) {
         .show_separator_line(false)
         .frame(Frame::new())
         .show(ui, |ui| {
-            annonce(ui, contexte);
             statut(ui, &contexte.etat.lire(&contexte.etat.audio));
         });
 }
@@ -125,56 +121,4 @@ fn statut(ui: &mut Ui, audio: &EtatAudio) {
                 ui.label(RichText::new(suite).font(texte(14.0)).color(GRIS))
             })
         });
-}
-
-/// Nouvelle version sortie pendant qu'on s'en sert : on propose, on n'impose pas.
-fn annonce(ui: &mut Ui, contexte: &Contexte) {
-    let etape = contexte.etat.lire(&contexte.etat.maj);
-    if etape == Etape::Rien {
-        return;
-    }
-    Frame::new()
-        .fill(voile(OR, 0.14))
-        .stroke(Stroke::new(1.0, voile(OR, 0.5)))
-        .corner_radius(10)
-        .inner_margin(Margin::same(12))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.vertical(|ui| detailler(ui, contexte, etape));
-        });
-    ui.add_space(8.0);
-}
-
-fn detailler(ui: &mut Ui, contexte: &Contexte, etape: Etape) {
-    let entete = |ui: &mut Ui, t: String| ui.label(RichText::new(t).font(gras(15.0)));
-    let suite = |ui: &mut Ui, t: &str| ui.label(RichText::new(t).font(texte(14.0)).color(GRIS));
-    match etape {
-        Etape::Rien => {}
-        Etape::Disponible(annonce) => {
-            entete(ui, format!("Version {} disponible", annonce.version));
-            suite(ui, "Runavox se ferme et se rouvre, tes voix restent.");
-            ui.horizontal(|ui| {
-                let installer = Bouton::new("Installer").important();
-                if installer.afficher(ui, &contexte.icones).clicked() {
-                    contexte.etat.lancer_maj(annonce);
-                }
-                if ui.link("Plus tard").clicked()
-                    && let Ok(mut etape) = contexte.etat.maj.lock()
-                {
-                    *etape = Etape::Rien;
-                }
-            });
-        }
-        Etape::Telecharge(version, avancement) => {
-            entete(ui, format!("Mise à jour {version}"));
-            let barre = ProgressBar::new(f32::from(avancement) / 100.0);
-            ui.add(barre.fill(OR).desired_height(6.0));
-        }
-        Etape::Echec(raison) => {
-            entete(ui, "Mise à jour impossible".into());
-            suite(ui, &raison);
-            let adresse = format!("{}/releases/latest", maj::DEPOT);
-            ui.hyperlink_to("La télécharger à la main", adresse);
-        }
-    }
 }

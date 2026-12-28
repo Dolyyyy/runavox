@@ -2,18 +2,20 @@
 use super::{
     icones::Icones,
     theme::{
-        CARTE, CARTE_CLAIRE, GRIS, NUIT, OR, OR_CLAIR, PARCHEMIN, SURVOL, TRAIT, gras, titre, voile,
+        CARTE, CARTE_CLAIRE, GRIS, NUIT, OR, OR_CLAIR, PARCHEMIN, SURVOL, TRAIT, gras, texte,
+        titre, voile,
     },
 };
 use eframe::egui::{
-    self, Align, Color32, CursorIcon, Frame, Id, Layout, Margin, Painter, Pos2, Rect, Response,
-    RichText, Sense, Shape, Stroke, TextEdit, Ui, Vec2, pos2, vec2,
+    self, Align, Color32, CursorIcon, Frame, Galley, Id, Layout, Margin, Painter, Pos2, Rect,
+    Response, RichText, Sense, Shape, Stroke, TextEdit, Ui, Vec2, pos2, vec2,
 };
 use runavox_moteur::unites::Decibels;
-use std::f32::consts::PI;
+use std::{f32::consts::PI, sync::Arc};
 
 /// Bouton plein, avec une icône si on en donne une.
 #[must_use]
+#[derive(Clone, Copy)]
 pub struct Bouton<'a> {
     texte: &'a str,
     icone: Option<&'a str>,
@@ -40,12 +42,20 @@ impl<'a> Bouton<'a> {
         self
     }
 
-    pub fn afficher(self, ui: &mut Ui, icones: &Icones) -> Response {
-        let texte = ui
-            .painter()
-            .layout_no_wrap(self.texte.into(), gras(15.0), PARCHEMIN);
+    fn ecrit(&self, ui: &Ui) -> Arc<Galley> {
+        ui.painter()
+            .layout_no_wrap(self.texte.into(), gras(15.0), PARCHEMIN)
+    }
+
+    /// Place prise à l'écran, pour s'organiser avant de l'afficher.
+    pub fn largeur(&self, ui: &Ui) -> f32 {
         let marge = if self.icone.is_some() { 50.0 } else { 26.0 };
-        let taille = vec2(texte.size().x + marge, 34.0);
+        self.ecrit(ui).size().x + marge
+    }
+
+    pub fn afficher(&self, ui: &mut Ui, icones: &Icones) -> Response {
+        let texte = self.ecrit(ui);
+        let taille = vec2(self.largeur(ui), 34.0);
         let (cadre, reponse) = ui.allocate_exact_size(taille, Sense::click());
         let reponse = reponse.on_hover_cursor(CursorIcon::PointingHand);
         let (fond, encre) = match (self.important, reponse.hovered()) {
@@ -173,6 +183,26 @@ pub fn bascule(peintre: &Painter, centre: Pos2, part: f32, allumee: Option<Color
     peintre.rect_filled(cadre, 9.0, allumee.unwrap_or(TRAIT));
     let bouton = pos2(cadre.left() + 9.0 + 16.0 * part, cadre.center().y);
     peintre.circle_filled(bouton, 6.5, if allumee.is_some() { NUIT } else { GRIS });
+}
+
+/// Réglage à deux positions, sur toute la largeur. Vrai s'il vient de changer.
+pub fn option(ui: &mut Ui, nom: &str, allumee: &mut bool) -> bool {
+    let largeur = ui.available_width();
+    let nom = ui
+        .painter()
+        .layout(nom.into(), texte(15.5), PARCHEMIN, largeur - 52.0);
+    let taille = vec2(largeur, nom.size().y.max(20.0) + 8.0);
+    let (cadre, reponse) = ui.allocate_exact_size(taille, Sense::click());
+    let reponse = reponse.on_hover_cursor(CursorIcon::PointingHand);
+    let coin = pos2(cadre.left(), cadre.center().y - nom.size().y / 2.0);
+    ui.painter().galley(coin, nom, PARCHEMIN);
+    if reponse.clicked() {
+        *allumee = !*allumee;
+    }
+    let part = ui.ctx().animate_bool(reponse.id, *allumee);
+    let place = pos2(cadre.right() - 18.0, cadre.center().y);
+    bascule(ui.painter(), place, part, allumee.then_some(OR));
+    reponse.clicked()
 }
 
 /// Puce de filtre. Vrai si on vient de la choisir.
