@@ -1,13 +1,13 @@
 //! Repères posés sur la voix, un par période, calés les uns sur les autres.
 use super::{
     anneau::Anneau,
-    hauteur::{PERIODE_MAX, PERIODE_MIN, Voisement},
+    hauteur::{Detecteur, PERIODE_MAX, PERIODE_MIN, Voisement},
 };
 use crate::psola::sommet_parabole;
 use std::collections::VecDeque;
 
 /// Écart entre deux repères quand la voix n'a pas de hauteur : 5 ms.
-const PERIODE_SOURDE: f32 = 240.0;
+pub(super) const PERIODE_SOURDE: f32 = 240.0;
 const MAX_MARQUES: usize = 160;
 
 /// Repère d'une période.
@@ -59,17 +59,19 @@ impl Marques {
     }
 
     /// Pose les repères dont la synthèse aura besoin pour des grains centrés jusqu'à `besoin`. Pas
-    /// plus loin : plus on attend, mieux la mesure de la hauteur est centrée sur le repère, et moins
-    /// les débuts et fins de voyelles sont pris pour des consonnes.
-    pub fn avancer(&mut self, son: &Anneau, recus: u64, besoin: f64, voisement: Voisement) {
-        let (periode, voisee) = match voisement {
-            Voisement::Voise(periode) => (periode, true),
-            Voisement::Sourd => (PERIODE_SOURDE, false),
-        };
-        // Il faut pouvoir lire toute la période autour du repère, qui se décale un peu en se calant.
-        let lisible = recus as f64 - 1.25 * periode as f64 - 4.0;
-        let limite = lisible.min(besoin + 0.7 * periode as f64);
+    /// plus loin : plus on attend, plus la mesure de la hauteur a vu ce qui suit, et moins elle se
+    /// trompe aux débuts et aux fins de voyelles.
+    pub fn avancer(&mut self, son: &Anneau, recus: u64, besoin: f64, detecteur: &Detecteur) {
         while let Some(&derniere) = self.0.back() {
+            let instant = derniere.position + derniere.periode as f64;
+            let (periode, voisee) = match detecteur.voisement_a(instant) {
+                Voisement::Voise(periode) => (periode, true),
+                Voisement::Sourd => (PERIODE_SOURDE, false),
+            };
+            // Il faut pouvoir lire toute la période autour du repère, qui se décale un peu en se
+            // calant.
+            let lisible = recus as f64 - 1.25 * periode as f64 - 4.0;
+            let limite = lisible.min(besoin + 0.7 * periode as f64);
             let visee = derniere.position + periode as f64;
             if visee > limite {
                 break;

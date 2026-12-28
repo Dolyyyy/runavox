@@ -66,10 +66,18 @@ impl Fenetre {
 }
 
 impl Grain {
-    /// Ajoute le grain à la sortie, `retard` échantillons plus loin.
-    pub fn poser(&self, lecture: &Lecture, retard: i64, son: &Anneau, sortie: &mut Anneau) {
-        let debut = (self.centre - self.montee as f64).ceil() as i64;
-        let milieu = self.centre.ceil() as i64;
+    /// Ajoute le grain à la sortie, `retard` échantillons plus loin. Ce qui tomberait avant `depuis`
+    /// est déjà sorti.
+    pub fn poser(
+        &self,
+        lecture: &Lecture,
+        retard: i64,
+        depuis: i64,
+        son: &Anneau,
+        sortie: &mut Anneau,
+    ) {
+        let debut = ((self.centre - self.montee as f64).ceil() as i64).max(depuis - retard);
+        let milieu = (self.centre.ceil() as i64).max(debut);
         let fin = (self.centre + self.descente as f64).floor() as i64 + 1;
         for (cote, longueur) in [(debut..milieu, self.montee), (milieu..fin, self.descente)] {
             let depart = (cote.start as f64 - self.centre) as f32;
@@ -111,7 +119,7 @@ mod tests {
                 voisin: Some((2100.0, 0.3)),
                 etirement: 1.0,
             };
-            grain.poser(&lecture, 0, &son, &mut sortie);
+            grain.poser(&lecture, 0, 0, &son, &mut sortie);
             centre += descente as f64;
             montee = descente;
         }

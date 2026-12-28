@@ -130,15 +130,11 @@ impl Psola {
 
     /// Pose tous les grains qui touchent les 64 prochains échantillons à sortir.
     fn poser(&mut self, gorge: &Gorge) {
-        let retard = RETARD as f64;
-        let fin = self.recus as f64 - retard + PAS_POSE as f64 + retard * 0.53;
-        self.marques
-            .avancer(&self.entree, self.recus, fin, self.detecteur.voisement());
+        let sortie = self.recus as f64 - RETARD as f64;
         let duree = PAS_POSE as f32 / FE;
         let habitude = habitude();
         let contexte = Contexte {
             son: &self.entree,
-            marques: &self.marques,
             gorge,
             habitude,
             montee: adapter(gorge.hauteur, gorge.adaptation, habitude),
@@ -146,6 +142,8 @@ impl Psola {
                 .tremblement
                 .avancer(gorge.vibrato, gorge.vitesse_vibrato, duree),
             duree,
+            sortie: (sortie, sortie + PAS_POSE as f64),
+            periode_en_vue: self.detecteur.plus_longue_depuis(sortie),
         };
         self.eclat.regler(contexte.montee);
         self.air.regler(contexte.taille(&Couche::default()).ratio());
@@ -154,11 +152,19 @@ impl Psola {
             ..Couche::default()
         };
         let voix = std::iter::once(&principale).chain(gorge.couches.liste());
+        let besoin = self
+            .tetes
+            .iter()
+            .zip(voix.clone())
+            .map(|(tete, couche)| tete.echeance(&contexte, couche))
+            .fold(sortie, f64::max);
+        self.marques
+            .avancer(&self.entree, self.recus, besoin, &self.detecteur);
         for (tete, couche) in self.tetes.iter_mut().zip(voix) {
             tete.avancer(
                 &contexte,
+                &self.marques,
                 couche,
-                fin,
                 &mut self.reperes,
                 &mut self.hasard,
                 &mut self.sortie,

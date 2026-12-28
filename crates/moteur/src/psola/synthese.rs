@@ -4,7 +4,7 @@ use super::{
     anneau::Anneau,
     gamme::accrocher,
     grain::{Grain, Lecture},
-    marques::{Marque, Marques},
+    marques::{Marque, Marques, PERIODE_SOURDE},
     reglages::{Couche, Gorge},
 };
 use crate::{
@@ -43,7 +43,6 @@ const FLOTTEMENT: (f32, f32) = (0.25, 5.0);
 /// Tout ce que les voix lisent sans y toucher.
 pub(super) struct Contexte<'a> {
     pub son: &'a Anneau,
-    pub marques: &'a Marques,
     pub gorge: &'a Gorge,
     /// Hauteur habituelle de la personne, en hertz.
     pub habitude: f32,
@@ -53,6 +52,10 @@ pub(super) struct Contexte<'a> {
     pub vibrato: f32,
     /// Secondes depuis le dernier passage.
     pub duree: f32,
+    /// Prochain échantillon à sortir, et le premier qui peut encore attendre le passage suivant.
+    pub sortie: (f64, f64),
+    /// Plus longue période en vue, en échantillons.
+    pub periode_en_vue: f32,
 }
 
 impl Contexte<'_> {
@@ -125,16 +128,27 @@ impl Tete {
         }
     }
 
-    /// Pose tous les grains jusqu'à `fin`.
+    /// Un grain se pose le plus tard possible, juste avant d'être entendu : la mesure de la hauteur
+    /// a alors vu la suite de la voix. Rend le dernier centre qui ne peut plus attendre.
+    pub fn echeance(&self, contexte: &Contexte, couche: &Couche) -> f64 {
+        let en_vue = contexte.periode_en_vue / contexte.taille(couche).ratio();
+        // La montée du grain suivant est la descente de celui-ci : il faut la voir venir.
+        let montee = self.descente.max(en_vue).max(PERIODE_SOURDE);
+        // Un grain calé sur un repère, ou rauque, peut avancer un peu.
+        contexte.sortie.1 + (montee + JEU * self.pas).min(DEMI_GRAIN_MAX) as f64
+    }
+
+    /// Pose tous les grains qui ne peuvent plus attendre.
     pub fn avancer(
         &mut self,
         contexte: &Contexte,
+        marques: &Marques,
         couche: &Couche,
-        fin: f64,
         reperes: &mut Reperes,
         hasard: &mut Hasard,
         sortie: &mut Anneau,
     ) {
+        let fin = self.echeance(contexte, couche);
         let taille = contexte.taille(couche).0;
         let calee =
             !self.principale && couche.hauteur.0.abs() >= DOUBLE_FRANC && couche.flou.0 <= FLOU_MAX;
@@ -144,7 +158,7 @@ impl Tete {
             self.prochain = fin;
         }
         while self.prochain <= fin {
-            let (marque, voisin) = contexte.marques.autour(self.prochain);
+            let (marque, voisin) = marques.autour(self.prochain);
             if calee && marque.voisee {
                 self.prochain = reperes.caler(self.prochain, (self.pas * JEU) as f64);
             } else if self.principale {
@@ -163,7 +177,13 @@ impl Tete {
                 voisin: voisin.map(|(voisin, part)| (voisin.position, part)),
                 etirement: self.etirement,
             };
-            grain.poser(&lecture, retard, contexte.son, sortie);
+            grain.poser(
+                &lecture,
+                retard,
+                contexte.sortie.0 as i64,
+                contexte.son,
+                sortie,
+            );
             self.descente = grain.descente;
             self.pas = grain.pas;
             self.prochain += grain.pas as f64;
