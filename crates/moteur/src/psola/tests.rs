@@ -125,7 +125,12 @@ fn au_repos_la_gorge_rend_la_voix_en_retard() {
     let apres = chanter(voix, &Gorge::default());
     let (avant, apres) = (&voix[..voix.len() - ATTENTE], &apres[ATTENTE..]);
     // Chaque période peut glisser d'une fraction d'elle-même : on compare les volumes, pas les ondes.
-    for (avant, apres) in avant.chunks_exact(2400).zip(apres.chunks_exact(2400)) {
+    for (avant, apres) in avant
+        .as_chunks::<2400>()
+        .0
+        .iter()
+        .zip(apres.as_chunks::<2400>().0)
+    {
         let ecart = volume(apres) - volume(avant);
         assert!(volume(avant) < -45.0 || ecart.abs() < 4.0, "{ecart}");
     }
@@ -220,7 +225,7 @@ fn les_consonnes_ne_creusent_pas_le_volume() {
     }
     let attendu = volume(&son);
     let apres = chanter(&son, &hauteur_de(-4.0));
-    for morceau in apres[RETARD + 4800..].chunks_exact(960) {
+    for morceau in apres[RETARD + 4800..].as_chunks::<960>().0 {
         assert!(volume(morceau) > attendu - 12.0, "{}", volume(morceau));
     }
 }
