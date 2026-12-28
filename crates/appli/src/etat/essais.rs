@@ -66,7 +66,7 @@ fn les_reglages_se_retrouvent_au_demarrage_suivant() {
     let etat = Etat::nouveau(provisoire.donnees());
     etat.choisir("demon");
     etat.r().vol_micro = 1.5;
-    etat.r().pseudo = "Doly".into();
+    etat.r().pseudo = "Camille".into();
     etat.r().touches.push((Action::Muet, touche(F5, true)));
     let mut recette = etat.courante().recette;
     recette.gain = 3.0;
