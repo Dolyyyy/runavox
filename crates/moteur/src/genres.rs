@@ -201,6 +201,8 @@ genres! {
         duree: Millisecondes = "d", "Longueur", 200.0..=1200.0, 560.0, "Court : magie. Long : rêve.";
         couleur: Part = "c", "Couleur", 0.0..=1.0, 0.5, "Sombre à gauche, cristallin à droite";
         repetitions: Part = "r", "Répétitions", 0.0..=0.8, 0.28, "";
+        effacement: Part = "e", "S'efface quand tu parles", 0.0..=1.0, 0.6, "L'esprit laisse passer tes mots et remonte dans les silences";
+        brume: Part = "b", "Brume", 0.0..=1.0, 0.4, "Fond les syllabes à l'envers en un souffle";
     }
     /// Résonance dont chaque écho monte d'une octave.
     Miroitement {

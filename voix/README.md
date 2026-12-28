@@ -428,6 +428,8 @@ les deux bouts du bouton dans le Labo.
 | `d` | Longueur. Court : magie. Long : rêve. | de 200 à 1200 millisecondes | `560` |
 | `c` | Couleur. Sombre à gauche, cristallin à droite | de 0 à 1 | `0.5` |
 | `r` | Répétitions | de 0 à 0.8 | `0.28` |
+| `e` | S'efface quand tu parles. L'esprit laisse passer tes mots et remonte dans les silences | de 0 à 1 | `0.6` |
+| `b` | Brume. Fond les syllabes à l'envers en un souffle | de 0 à 1 | `0.4` |
 
 ### Miroitement
 

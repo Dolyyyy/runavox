@@ -6,9 +6,9 @@
   "auteur": "Runavox",
   "volume": 6.5,
   "effets": [
-    "inverse f=0.52",
-    "filtre h=20000 b=400 p=Douce",
-    "choeur f=0.35",
-    "cathedrale f=0.4 t=0.77 c=0.13 d=100 g=260"
+    "inverse f=0.7 c=0.45 e=0.7 b=0.6",
+    "filtre h=20000 b=280 p=Douce",
+    "miroitement f=0.3",
+    "cathedrale f=0.36 t=0.8 c=0.55 d=45 g=300"
   ]
 }
