@@ -1,0 +1,18 @@
+[package]
+name = "runavox-moteur"
+description = "Moteur audio de Runavox : effets, voix et bruitages"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+base64 = "0.23.1"
+flate2 = "1.2.0"
+serde.workspace = true
+serde_json.workspace = true
+symphonia = { version = "0.6.1", default-features = false, features = ["mp3", "wav", "ogg", "vorbis", "flac", "pcm", "aac", "isomp4"] }

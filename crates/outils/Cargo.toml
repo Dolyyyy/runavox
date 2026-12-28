@@ -1,0 +1,16 @@
+[package]
+name = "runavox-outils"
+description = "Outils de développement : mesurer, rendre et ranger les voix"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+runavox-moteur.workspace = true
+hound.workspace = true
+serde_json.workspace = true
