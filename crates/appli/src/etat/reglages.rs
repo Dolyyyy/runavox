@@ -46,6 +46,8 @@ pub struct Reglages {
     pub actif: bool,
     pub ecoute: bool,
     pub anti_bruit: bool,
+    /// Remonter tout seul un micro trop faible. L'anti-bruit doit être allumé.
+    pub volume_auto: bool,
     pub sons_micro: bool,
     pub vol_micro: f32,
     pub vol_ecoute: f32,
@@ -89,6 +91,7 @@ impl Default for Reglages {
             actif: true,
             ecoute: false,
             anti_bruit: true,
+            volume_auto: true,
             sons_micro: true,
             vol_micro: 1.0,
             vol_ecoute: 0.8,

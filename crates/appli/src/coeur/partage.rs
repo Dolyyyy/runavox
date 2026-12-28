@@ -35,6 +35,8 @@ pub struct Partage {
     pub ecoute: AtomicBool,
     pub muet: AtomicBool,
     pub anti_bruit: AtomicBool,
+    /// Remonter tout seul un micro trop faible.
+    pub volume_auto: AtomicBool,
     /// Envoyer aussi les bruitages dans le micro virtuel.
     pub sons_micro: AtomicBool,
     volume_micro: Reel,
@@ -63,6 +65,7 @@ impl Partage {
             ecoute: false.into(),
             muet: false.into(),
             anti_bruit: true.into(),
+            volume_auto: true.into(),
             sons_micro: true.into(),
             volume_micro: Reel::new(1.0),
             volume_casque: Reel::new(0.8),

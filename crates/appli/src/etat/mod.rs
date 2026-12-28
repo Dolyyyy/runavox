@@ -233,6 +233,7 @@ impl Etat {
         partage.actif.store(reglages.actif, Relaxed);
         partage.ecoute.store(reglages.ecoute, Relaxed);
         partage.anti_bruit.store(reglages.anti_bruit, Relaxed);
+        partage.volume_auto.store(reglages.volume_auto, Relaxed);
         partage.sons_micro.store(reglages.sons_micro, Relaxed);
         partage.regler_volumes(Volumes {
             micro: Part(reglages.vol_micro),

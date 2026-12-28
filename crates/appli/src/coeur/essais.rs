@@ -24,7 +24,7 @@ struct Rendu {
 }
 
 impl Banc {
-    /// Tous les volumes à 1, sans anti-bruit ni porte : ce qui entre ressort tel quel.
+    /// Tous les volumes à 1, sans anti-bruit, ni porte, ni mise à niveau : ce qui entre ressort tel quel.
     fn new() -> Self {
         let partage = Partage::new();
         partage.anti_bruit.store(false, Relaxed);
@@ -416,4 +416,24 @@ fn le_fil_audio_ne_touche_jamais_a_la_memoire() {
         let appels = appels_pendant(|| banc.coeur.traiter(&micro, &mut jeu, &mut casque));
         assert_eq!(appels, 0, "voix {}", voix.id);
     }
+}
+
+/// Une vraie voix, car c'est l'anti-bruit qui reconnaît la parole : une simple note n'en est pas.
+#[test]
+fn un_micro_faible_arrive_aussi_fort_qu_un_bon_micro() {
+    let extrait = concat!(env!("CARGO_MANIFEST_DIR"), "/../moteur/essais/homme.ogg");
+    let voix = runavox_moteur::sons::lire(std::path::Path::new(extrait)).unwrap();
+    let arrive = |baisse: Decibels, remonter: bool| {
+        let mut banc = Banc::new();
+        banc.partage.anti_bruit.store(true, Relaxed);
+        banc.partage.volume_auto.store(remonter, Relaxed);
+        let faible: Vec<f32> = voix.iter().map(|x| x * baisse.gain()).collect();
+        // Une première écoute pour prendre la mesure, une seconde pour juger.
+        banc.passer(&faible);
+        Decibels::depuis_gain(niveau(&banc.passer(&faible).jeu)).0
+    };
+    let normal = arrive(Decibels(0.0), true);
+    let faible = arrive(Decibels(-15.0), true);
+    assert!((normal - faible).abs() < 4.0, "{normal} dB et {faible} dB");
+    assert!(arrive(Decibels(-15.0), false) < normal - 12.0);
 }

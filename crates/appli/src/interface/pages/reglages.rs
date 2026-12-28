@@ -72,6 +72,7 @@ fn recopier(vers: &mut Reglages, depuis: Reglages) {
     vers.vol_sons = depuis.vol_sons;
     vers.porte_db = depuis.porte_db;
     vers.anti_bruit = depuis.anti_bruit;
+    vers.volume_auto = depuis.volume_auto;
     vers.sons_micro = depuis.sons_micro;
     vers.maj_auto = depuis.maj_auto;
 }
@@ -85,7 +86,8 @@ fn appareils(ui: &mut Ui, contexte: &Contexte, reglages: &mut Reglages) -> bool 
         .cloned()
         .collect();
     let aide_cable = "Ce que le jeu entend. Dans le jeu et sur Discord, choisis «\u{a0}CABLE Output\u{a0}» \
-                      comme micro.";
+                      comme micro. Sur Discord, coupe aussi la suppression du bruit : elle peut \
+                      prendre certaines voix pour du bruit.";
     let cable_auto = if cables.is_empty() {
         "Pas installé"
     } else {
@@ -96,7 +98,7 @@ fn appareils(ui: &mut Ui, contexte: &Contexte, reglages: &mut Reglages) -> bool 
         ("Ton micro", "Celui dans lequel tu parles."),
         &liste.micros,
         &mut reglages.micro,
-        "Celui de Windows",
+        &celui_de_windows(&liste.micros, &liste.micro_normal()),
     );
     let casque = choisir(
         ui,
@@ -106,7 +108,7 @@ fn appareils(ui: &mut Ui, contexte: &Contexte, reglages: &mut Reglages) -> bool 
         ),
         &liste.sorties,
         &mut reglages.casque,
-        "Celui de Windows",
+        &celui_de_windows(&liste.sorties, &liste.casque_normal()),
     );
     let jeu = choisir(
         ui,
@@ -116,6 +118,17 @@ fn appareils(ui: &mut Ui, contexte: &Contexte, reglages: &mut Reglages) -> bool 
         cable_auto,
     );
     micro || casque || jeu
+}
+
+/// Avec plusieurs micros branchés, il faut voir lequel écoute vraiment.
+fn celui_de_windows(appareils: &[Appareil], id: &str) -> String {
+    appareils
+        .iter()
+        .find(|appareil| appareil.id == id)
+        .map_or_else(
+            || "Celui de Windows".into(),
+            |appareil| format!("Celui de Windows : {}", appareil.nom),
+        )
 }
 
 /// Liste d'appareils ; le choix vide laisse faire l'appli. Vrai si le choix a changé.
@@ -184,6 +197,11 @@ fn son(ui: &mut Ui, reglages: &mut Reglages) -> bool {
     ui.add_space(4.0);
     let bruit = "Enlever le bruit de fond (clavier, ventilateur)";
     change |= option(ui, bruit, &mut reglages.anti_bruit);
+    // C'est l'anti-bruit qui reconnaît la voix : sans lui, un ventilateur serait remonté aussi.
+    if reglages.anti_bruit {
+        let faible = "Remonter ma voix si le micro est trop faible";
+        change |= option(ui, faible, &mut reglages.volume_auto);
+    }
     let envoi = "Envoyer les bruitages dans le jeu";
     change |= option(ui, envoi, &mut reglages.sons_micro);
     change

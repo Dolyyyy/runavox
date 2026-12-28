@@ -22,6 +22,7 @@ mod inverse;
 mod limiteur;
 mod metal;
 mod miroitement;
+mod mise_a_niveau;
 mod octave;
 pub(crate) mod oscillation;
 mod phase;
@@ -44,6 +45,7 @@ pub use chaine::Chaine;
 pub use filtre::Biquad;
 pub(crate) use filtre::Cote;
 pub use limiteur::Limiteur;
+pub use mise_a_niveau::MiseANiveau;
 pub use porte::Porte;
 
 /// Un effet qui transforme la voix.
