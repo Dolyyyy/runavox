@@ -7,8 +7,8 @@ use crate::{noeuds::ecrite, sons, unites::FREQUENCE};
 use std::{f32::consts::TAU, path::Path, sync::LazyLock};
 
 /// Extraits de voix parlée, du domaine public.
-pub(super) static FEMME: LazyLock<Vec<f32>> = LazyLock::new(|| extrait("femme.ogg"));
-pub(super) static HOMME: LazyLock<Vec<f32>> = LazyLock::new(|| extrait("homme.ogg"));
+pub(crate) static FEMME: LazyLock<Vec<f32>> = LazyLock::new(|| extrait("femme.ogg"));
+pub(crate) static HOMME: LazyLock<Vec<f32>> = LazyLock::new(|| extrait("homme.ogg"));
 
 fn extrait(nom: &str) -> Vec<f32> {
     let dossier = Path::new(env!("CARGO_MANIFEST_DIR")).join("essais");

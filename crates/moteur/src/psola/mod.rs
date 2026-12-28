@@ -10,10 +10,12 @@ mod hauteur;
 mod marques;
 mod reglages;
 mod synthese;
+#[cfg(test)]
+mod tests;
 mod tremblement;
 
 pub use habitude::{fixer_habitude, habitude};
-pub use reglages::{Couche, Gorge, MAX_COUCHES};
+pub use reglages::{Couche, Couches, Gorge, MAX_COUCHES};
 
 use crate::{
     effets::hasard::Hasard,
@@ -140,7 +142,7 @@ impl Psola {
             volume: Part(1.0),
             ..Couche::default()
         };
-        let voix = std::iter::once(&principale).chain(gorge.couches());
+        let voix = std::iter::once(&principale).chain(gorge.couches.liste());
         for (tete, couche) in self.tetes.iter_mut().zip(voix) {
             tete.avancer(&contexte, couche, fin, &mut self.hasard, &mut self.sortie);
         }

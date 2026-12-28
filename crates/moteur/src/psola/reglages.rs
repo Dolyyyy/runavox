@@ -18,6 +18,28 @@ pub struct Couche {
     pub flou: DemiTons,
 }
 
+/// Les voix ajoutées, sans allocation : la gorge en change sur le fil audio.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Couches {
+    places: [Couche; MAX_COUCHES],
+    nombre: usize,
+}
+
+impl Couches {
+    /// Ajoute une voix ; au-delà de [`MAX_COUCHES`], elle est ignorée.
+    pub fn ajouter(&mut self, couche: Couche) {
+        if let Some(place) = self.places.get_mut(self.nombre) {
+            *place = couche;
+            self.nombre += 1;
+        }
+    }
+
+    #[must_use]
+    pub fn liste(&self) -> &[Couche] {
+        &self.places[..self.nombre]
+    }
+}
+
 /// Tous les effets de gorge réunis.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Gorge {
@@ -36,8 +58,7 @@ pub struct Gorge {
     pub rauque: Part,
     /// Part de la voix d'origine laissée telle quelle.
     pub voix_nue: Part,
-    couches: [Couche; MAX_COUCHES],
-    nombre_couches: usize,
+    pub couches: Couches,
 }
 
 impl Default for Gorge {
@@ -58,8 +79,7 @@ impl Default for Gorge {
             souffle: Part(0.0),
             rauque: Part(0.0),
             voix_nue: Part(0.0),
-            couches: [Couche::default(); MAX_COUCHES],
-            nombre_couches: 0,
+            couches: Couches::default(),
         }
     }
 }
@@ -105,7 +125,7 @@ impl Gorge {
                     gorge.gamme = c.gamme;
                     gorge.ton = c.ton;
                 }
-                Reglages::Double(d) => gorge.ajouter(Couche {
+                Reglages::Double(d) => gorge.couches.ajouter(Couche {
                     hauteur: d.hauteur,
                     taille: d.taille,
                     volume: d.volume,
@@ -121,20 +141,6 @@ impl Gorge {
         gorge
     }
 
-    /// Les voix ajoutées par-dessus la principale.
-    #[must_use]
-    pub fn couches(&self) -> &[Couche] {
-        &self.couches[..self.nombre_couches]
-    }
-
-    /// Ajoute une voix ; au-delà de [`MAX_COUCHES`], elle est ignorée.
-    pub fn ajouter(&mut self, couche: Couche) {
-        if let Some(place) = self.couches.get_mut(self.nombre_couches) {
-            *place = couche;
-            self.nombre_couches += 1;
-        }
-    }
-
     fn deplacer(&mut self, h: reglages::Hauteur) {
         self.hauteur.0 = (self.hauteur.0 + h.hauteur.0).clamp(-30.0, 30.0);
         self.taille.0 = (self.taille.0 + h.taille.0).clamp(-14.0, 14.0);
@@ -145,7 +151,7 @@ impl Gorge {
     fn ajouter_foule(&mut self, foule: reglages::Foule) {
         for i in 0..foule.nombre.0.max(1) {
             let (ecart, retard) = FOULE[i % FOULE.len()];
-            self.ajouter(Couche {
+            self.couches.ajouter(Couche {
                 hauteur: DemiTons(ecart * foule.ecart.0),
                 taille: DemiTons(ecart * foule.ecart.0 * 0.6 + 0.3),
                 volume: Part(foule.volume.0 * 0.75),
