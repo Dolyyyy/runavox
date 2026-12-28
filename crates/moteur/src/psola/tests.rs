@@ -268,14 +268,15 @@ fn les_sifflantes_restent_a_leur_place() {
         let son: Vec<f32> = son.iter().map(|x| filtre.tic(*x)).collect();
         volume(&son[echantillons(0.3)..])
     };
-    for taille in [-6.0, 6.0] {
+    // Une grosse voix siffle un peu moins fort, pour que ses « s » ne couvrent pas le reste.
+    for (taille, attendu) in [(-6.0, -6.0), (6.0, 0.0)] {
         let gorge = Gorge {
             taille: DemiTons(taille),
             ..hauteur_de(taille)
         };
         let apres = chanter(&souffle, &gorge);
         let ecart = bande(&apres, 9000.0) - bande(&souffle, 9000.0);
-        assert!(ecart.abs() < 4.0, "{taille} : {ecart}");
+        assert!((ecart - attendu).abs() < 4.0, "{taille} : {ecart}");
     }
 }
 

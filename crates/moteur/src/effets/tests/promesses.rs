@@ -254,3 +254,15 @@ fn le_feu_craque_sans_cliquer() {
     volumes.sort_by(f32::total_cmp);
     assert!(volumes[volumes.len() * 97 / 100] > volumes[volumes.len() / 2] + 6.0);
 }
+
+#[test]
+fn le_compresseur_ne_remonte_pas_les_sifflantes() {
+    // Une voyelle forte et un « s » faible : le compresseur les rapproche, mais le « s » de moins.
+    let faible = |frequence: f32| {
+        let mut son = note(frequence, 1.0);
+        son.iter_mut().for_each(|x| *x *= 0.2);
+        volume(&passer("cinema f=0.6 c=0", &son)[echantillons(0.5)..]) - volume(&son)
+    };
+    let (voyelle, sifflante) = (faible(500.0), faible(7000.0));
+    assert!(sifflante < voyelle - 3.0, "{voyelle} {sifflante}");
+}

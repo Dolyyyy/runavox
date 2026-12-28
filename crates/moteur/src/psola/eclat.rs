@@ -5,7 +5,12 @@ use crate::{
 };
 
 /// Recoller des périodes perd un peu de l'air de la voix, qui n'est jamais le même deux fois.
-const AIR: (Hertz, Decibels) = (Hertz(3800.0), Decibels(1.0));
+const AIR: Hertz = Hertz(3800.0);
+const AIR_PERDU: f32 = 1.0;
+/// Une grosse voix siffle moins qu'une petite. Sans cette correction, les « s » d'un géant restaient
+/// ceux de la personne qui parle, posés sur une voix assombrie : on n'entendait qu'eux.
+const AIR_PAR_DEMI_TON: f32 = 0.9;
+const AIR_MAX: f32 = 7.0;
 /// Une voix naturellement aiguë a des harmoniques plus faibles qu'une voix grave remontée. Sans
 /// cette correction, tout ce qui monte sonne criard. Mesuré entre voix d'hommes et de femmes.
 const DOUCEUR: Hertz = Hertz(2200.0);
@@ -24,6 +29,7 @@ pub(super) struct Eclat {
     douceur: Biquad,
     coffre: Biquad,
     /// Corrections en cours, en décibels, qui rejoignent doucement celles qu'il faut.
+    correction_air: f32,
     correction: f32,
     correction_coffre: f32,
 }
@@ -31,7 +37,7 @@ pub(super) struct Eclat {
 impl Eclat {
     pub fn new() -> Self {
         let mut air = Biquad::default();
-        air.plateau(AIR.0, AIR.1, Cote::Aigus);
+        air.plateau(AIR, Decibels(AIR_PERDU), Cote::Aigus);
         let mut douceur = Biquad::default();
         douceur.plateau(DOUCEUR, Decibels(0.0), Cote::Aigus);
         let mut coffre = Biquad::default();
@@ -40,6 +46,7 @@ impl Eclat {
             air,
             douceur,
             coffre,
+            correction_air: AIR_PERDU,
             correction: 0.0,
             correction_coffre: 0.0,
         }
@@ -47,6 +54,13 @@ impl Eclat {
 
     /// `montee` : de combien la voix est montée, ou descendue. À rappeler régulièrement.
     pub fn regler(&mut self, montee: DemiTons) {
+        let visee = AIR_PERDU + (AIR_PAR_DEMI_TON * (montee.0 + 1.0)).clamp(-AIR_MAX, 0.0);
+        let ecart = visee - self.correction_air;
+        if ecart.abs() > 0.01 {
+            self.correction_air += 0.05 * ecart;
+            self.air
+                .plateau(AIR, Decibels(self.correction_air), Cote::Aigus);
+        }
         let visee = -(DOUCEUR_PAR_DEMI_TON * (montee.0 - TOLERANCE)).clamp(0.0, DOUCEUR_MAX);
         let ecart = visee - self.correction;
         if ecart.abs() > 0.01 {

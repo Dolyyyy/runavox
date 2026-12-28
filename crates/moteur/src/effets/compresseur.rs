@@ -11,12 +11,17 @@ use crate::{
 
 /// Loin sous le seuil, c'est du bruit de fond : on arrête de le remonter.
 const SOUS_LE_SEUIL: f32 = 22.0;
+/// Les « s » et les « ch » ne montrent pas leur force au volume, mais l'oreille les entend très bien :
+/// ils comptent double, sinon le compresseur les remonte avec les murmures et ils percent.
+const SIFFLANTES: Hertz = Hertz(4500.0);
+const POIDS_DES_SIFFLANTES: f32 = 2.2;
 
 pub(super) struct Compresseur {
     reglages: reglages::Compresseur,
     volume: Suiveur,
     /// Rondeur ajoutée dans le grave par la chaleur.
     rondeur: Biquad,
+    sifflantes: Biquad,
 }
 
 /// Courbe du compresseur, tout en décibels.
@@ -51,10 +56,13 @@ impl Effet for Compresseur {
     fn new(reglages: &reglages::Compresseur) -> Self {
         let mut rondeur = Biquad::default();
         rondeur.plateau(Hertz(180.0), Decibels(3.0), Cote::Graves);
+        let mut sifflantes = Biquad::default();
+        sifflantes.passe_haut(SIFFLANTES);
         Self {
             reglages: *reglages,
             volume: Suiveur::new(0.006, 0.00025),
             rondeur,
+            sifflantes,
         }
     }
 
@@ -67,7 +75,9 @@ impl Effet for Compresseur {
         let chaleur = self.reglages.chaleur.0;
         for x in bloc {
             let son = *x + (self.rondeur.tic(*x) - *x) * chaleur;
-            let volume = 20.0 * (self.volume.suivre(son) + 1e-5).log10();
+            let siffle = self.sifflantes.tic(son).abs() * POIDS_DES_SIFFLANTES;
+            let entendu = son.abs().max(siffle);
+            let volume = 20.0 * (self.volume.suivre(entendu) + 1e-5).log10();
             let presse = son * courbe.gain(volume).gain();
             *x = presse + ((presse * 1.6).tanh() / 1.35 - presse) * chaleur;
         }

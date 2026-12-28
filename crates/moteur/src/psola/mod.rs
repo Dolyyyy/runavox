@@ -170,7 +170,9 @@ impl Psola {
         let Some(place) = (self.recus as usize).checked_sub(RETARD).filter(|&p| p > 0) else {
             return 0.0;
         };
-        let transformee = self.eclat.tic(self.sortie.vider(place)) + self.air.rendre(place);
+        let transformee = self
+            .eclat
+            .tic(self.sortie.vider(place) + self.air.rendre(place));
         let part = self.voix_nue.get_or_insert(voix_nue.0);
         *part += LISSAGE * (voix_nue.0 - *part);
         transformee * (1.0 - *part) + self.air.intacte(place) * *part
