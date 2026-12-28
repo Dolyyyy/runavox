@@ -85,7 +85,7 @@ jobs:
             if ($p.ExitCode -ne 0) { throw "$commande a rendu $($p.ExitCode)" }
           }
           Get-Content "$env:RUNAVOX_DONNEES\deballage.txt", "$env:RUNAVOX_DONNEES\diagnostic.txt"
-          if (-not (Select-String -Quiet 'Ok\(' "$env:RUNAVOX_DONNEES\deballage.txt")) { throw 'le paquet VB-CABLE ne se déballe pas' }
+          if (-not (Select-String -Quiet 'installeur de \d+ octets' "$env:RUNAVOX_DONNEES\deballage.txt")) { throw 'le paquet VB-CABLE ne se déballe pas' }
       - name: Prépare les fichiers
         shell: bash
         env:
