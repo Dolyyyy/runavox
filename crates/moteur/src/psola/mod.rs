@@ -33,6 +33,8 @@ pub const RETARD: usize = 1920;
 /// La hauteur est mesurée tous les 256 échantillons, les grains posés tous les 64.
 const PAS_DETECTION: u64 = 256;
 const PAS_POSE: u64 = 64;
+/// Chemin fait à chaque échantillon vers le dosage demandé.
+const LISSAGE: f32 = 0.003;
 
 /// Facteur à appliquer à une fréquence pour la déplacer de tant de demi-tons.
 #[must_use]
@@ -63,6 +65,8 @@ pub struct Psola {
     recus: u64,
     tremblement: Tremblement,
     eclat: Eclat,
+    /// Part de voix nue en cours, qui rejoint doucement celle qu'on demande.
+    voix_nue: Option<f32>,
     /// Hauteur de la voix reçue, en hertz ; 0 quand elle n'en a pas.
     pub f0: f32,
 }
@@ -86,6 +90,7 @@ impl Psola {
             recus: 0,
             tremblement: Tremblement::new(),
             eclat: Eclat::new(),
+            voix_nue: None,
             f0: 0.0,
         }
     }
@@ -146,6 +151,8 @@ impl Psola {
             return 0.0;
         };
         let transformee = self.eclat.tic(self.sortie.vider(place));
-        transformee * (1.0 - voix_nue.0) + self.entree.a(place) * voix_nue.0
+        let part = self.voix_nue.get_or_insert(voix_nue.0);
+        *part += LISSAGE * (voix_nue.0 - *part);
+        transformee * (1.0 - *part) + self.entree.a(place) * *part
     }
 }

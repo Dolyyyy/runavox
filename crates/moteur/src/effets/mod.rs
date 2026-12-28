@@ -21,11 +21,15 @@ mod metal;
 mod miroitement;
 mod phase;
 mod porte;
+mod rampe;
 mod repos;
 mod retard;
+mod reverberation;
 mod salle;
 mod saturation;
 mod suiveur;
+#[cfg(test)]
+pub(crate) mod tests;
 mod tonalite;
 mod tourbillon;
 mod tuyau;
@@ -45,7 +49,8 @@ trait Effet {
     /// Prépare l'effet, hors du fil audio.
     fn new(reglages: &Self::Reglages) -> Self;
 
-    /// Change les réglages en direct, sans interrompre le son.
+    /// Change les réglages en direct, sans interrompre le son. La chaîne s'occupe de les faire
+    /// glisser par petits pas : un effet peut les appliquer tels quels.
     fn regler(&mut self, reglages: &Self::Reglages);
 
     /// Transforme un morceau de son, sur place.

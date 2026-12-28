@@ -2,9 +2,10 @@
 
 /// Volume que le limiteur s'efforce de tenir.
 const SEUIL: f32 = 0.7;
-/// Au-dessus, le son est arrondi ; il ne dépasse jamais `ARRONDI + MARGE`.
-const ARRONDI: f32 = 0.8;
-const MARGE: f32 = 0.17;
+/// Au-dessus, le son est arrondi. Il ne dépasse jamais `ARRONDI + MARGE`, soit -1 dB : de quoi
+/// survivre à une conversion ou à un codec de discussion vocale.
+const ARRONDI: f32 = 0.75;
+const MARGE: f32 = 0.14;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Limiteur {
@@ -38,5 +39,28 @@ fn arrondir(x: f32) -> f32 {
         x.signum() * (ARRONDI + MARGE * ((x.abs() - ARRONDI) / MARGE).tanh())
     } else {
         x
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rien_ne_depasse_un_decibel_sous_le_maximum() {
+        let mut limiteur = Limiteur::new();
+        for i in 0..48_000 {
+            let x = (i as f32 * 0.05).sin() * if i % 5000 < 100 { 20.0 } else { 0.9 };
+            assert!(limiteur.tic(x).abs() <= 0.8913);
+        }
+    }
+
+    #[test]
+    fn une_voix_normale_passe_intacte() {
+        let mut limiteur = Limiteur::new();
+        for i in 0..4800 {
+            let x = (i as f32 * 0.03).sin() * 0.5;
+            assert_eq!(limiteur.tic(x), x);
+        }
     }
 }

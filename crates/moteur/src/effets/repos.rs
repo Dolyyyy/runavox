@@ -9,12 +9,14 @@ use crate::{
 /// Volume au-dessus duquel on est en train de parler.
 const PAROLE: f32 = 0.012;
 /// Silence avant que la bête ose se manifester, en secondes.
-const SILENCE_AVANT: f32 = 0.22;
+const SILENCE_AVANT: f32 = 0.4;
 /// Après un aussi long silence, la phrase d'avant ne compte plus.
 const SILENCE_OUBLI: f32 = 4.0;
 /// Parole nécessaire pour mériter une réponse de la bête.
 const PAROLE_MIN: f32 = 0.5;
 const PAS: f32 = 1.0 / FREQUENCE;
+/// Baisse par échantillon quand on reprend la parole : la bête s'efface en 80 ms.
+const EFFACEMENT: f32 = 0.9988;
 
 pub(super) struct Repos {
     reglages: reglages::Repos,
@@ -28,6 +30,8 @@ pub(super) struct Repos {
     /// Cri en cours : durée totale, et ce qu'il en reste.
     duree: f32,
     reste: f32,
+    /// Descend vers 0 quand la parole coupe le cri.
+    presence: f32,
     attente: f32,
     hasard: Hasard,
 }
@@ -45,6 +49,7 @@ impl Effet for Repos {
             silence: 9.0,
             duree: 1.0,
             reste: 0.0,
+            presence: 1.0,
             attente: 0.6,
             hasard: Hasard::new(0x0BAD_5EED),
         }
@@ -97,6 +102,7 @@ impl Repos {
         if self.parole > PAROLE_MIN || tout_le_temps {
             self.duree = self.reglages.duree.0 * (0.7 + 0.6 * self.hasard.part());
             self.reste = self.duree;
+            self.presence = 1.0;
             self.cri.aller_a(Part(self.hasard.part()));
         }
         self.parole = 0.0;
@@ -108,12 +114,19 @@ impl Repos {
     }
 
     fn crier(&mut self, vitesse: f64) -> f32 {
-        // Dès qu'on reprend la parole, la bête se tait.
-        self.reste -= if self.silence < 0.05 { 6.0 * PAS } else { PAS };
+        self.reste -= PAS;
+        // Dès qu'on reprend la parole, la bête se tait : un cri par-dessus un mot sonne faux.
+        if self.silence < 0.05 {
+            self.presence *= EFFACEMENT;
+            if self.presence < 1e-3 {
+                self.reste = 0.0;
+            }
+        }
         let avancee = 1.0 - (self.reste / self.duree).clamp(0.0, 1.0);
         let enveloppe = (avancee * 7.0).min(1.0) * (1.0 - avancee).powf(0.7);
         self.cri.tic(vitesse)
             * enveloppe
+            * self.presence
             * self.reglages.volume.0
             * (self.volume_parole * 6.0).clamp(0.12, 0.8)
     }

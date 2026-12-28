@@ -3,7 +3,10 @@ use super::{
     Effet,
     filtre::{Biquad, Cote},
 };
-use crate::{genres::reglages, unites::Hertz};
+use crate::{
+    genres::{Pente, reglages},
+    unites::Hertz,
+};
 
 /// Largeur des bosses de l'égaliseur : environ une octave et demie.
 const LARGE: f32 = 0.9;
@@ -42,20 +45,26 @@ impl Effet for Egaliseur {
     }
 }
 
-/// Coupe les graves et les aigus, deux fois plutôt qu'une pour que ce soit franc.
-pub(super) struct Filtre([Biquad; 4]);
+/// Coupe les graves et les aigus, deux fois de suite quand la pente est franche.
+pub(super) struct Filtre {
+    filtres: [Biquad; 4],
+    pente: Pente,
+}
 
 impl Effet for Filtre {
     type Reglages = reglages::Filtre;
 
     fn new(reglages: &reglages::Filtre) -> Self {
-        let mut effet = Self(Default::default());
+        let mut effet = Self {
+            filtres: Default::default(),
+            pente: reglages.pente,
+        };
         effet.regler(reglages);
         effet
     }
 
     fn regler(&mut self, reglages: &reglages::Filtre) {
-        let [haut_1, haut_2, bas_1, bas_2] = &mut self.0;
+        let [haut_1, bas_1, haut_2, bas_2] = &mut self.filtres;
         for filtre in [haut_1, haut_2] {
             filtre.passe_bas(reglages.haut);
         }
@@ -65,7 +74,11 @@ impl Effet for Filtre {
     }
 
     fn traiter(&mut self, bloc: &mut [f32]) {
-        filtrer(&mut self.0, bloc);
+        let utiles = match self.pente {
+            Pente::Franche => 4,
+            Pente::Douce => 2,
+        };
+        filtrer(&mut self.filtres[..utiles], bloc);
     }
 }
 

@@ -1,7 +1,7 @@
 //! La voix complète : la gorge, puis les effets dans l'ordre choisi.
 use super::etage::Etage;
 use crate::{
-    genres::Reglages,
+    genres::{Reglages, Unite, Valeurs},
     noeuds::{Noeud, Recette},
     psola::{Gorge, Psola},
     unites::{Decibels, Part},
@@ -10,8 +10,13 @@ use crate::{
 /// Vitesse à laquelle volumes et dosages rejoignent leur réglage, par échantillon.
 const LISSAGE: f32 = 0.003;
 const LISSAGE_GAIN: f32 = 0.002;
-/// Taille des blocs prévue d'avance ; au-delà, il faudrait réserver de la mémoire en route.
+/// Un micro ne dépasse pas 1 ; on laisse de la marge aux réglages de volume.
+const ENTREE_MAX: f32 = 8.0;
+/// Plus grand morceau traité d'un coup : la mémoire est réservée d'avance pour lui.
 const BLOC_MAX: usize = 4096;
+/// Pendant qu'on tourne un bouton, son réglage fait à chaque échantillon cette part du chemin qui
+/// reste : il arrive en 50 ms environ. Avancer par paquets d'échantillons s'entendrait grésiller.
+const GLISSADE: f32 = 0.0016;
 
 /// Ce que fait un rang de la chaîne.
 enum Role {
@@ -24,6 +29,8 @@ enum Role {
 
 struct Rang {
     noeud: Noeud,
+    /// Réglages en cours, qui rejoignent doucement ceux du nœud.
+    valeurs: Valeurs,
     role: Role,
     /// Volume et dosage en cours, qui rejoignent doucement ceux du nœud.
     volume: f32,
@@ -32,7 +39,38 @@ struct Rang {
 
 impl Rang {
     fn reglages(&self) -> Reglages {
-        self.noeud.modele.genre.typer(&self.noeud.valeurs)
+        self.noeud.modele.genre.typer(&self.valeurs)
+    }
+
+    /// Fait un pas vers les réglages voulus. Faux s'ils y étaient déjà.
+    fn glisser(&mut self) -> bool {
+        if self.valeurs == self.noeud.valeurs {
+            return false;
+        }
+        let reglages = self.noeud.modele.genre.reglages();
+        for ((valeur, visee), reglage) in self
+            .valeurs
+            .iter_mut()
+            .zip(self.noeud.valeurs)
+            .zip(reglages)
+        {
+            let (suivante, proche) = match reglage.unite {
+                Unite::Choix(_) | Unite::Nombre => (visee, 0.0),
+                // L'oreille compte les fréquences en octaves.
+                Unite::Hertz => (*valeur * (visee / *valeur).powf(GLISSADE), visee),
+                _ => {
+                    let suivante = *valeur + GLISSADE * (visee - *valeur);
+                    (suivante, reglage.max - reglage.min)
+                }
+            };
+            let arrivee = (visee - suivante).abs() <= proche * 1e-3;
+            *valeur = if arrivee { visee } else { suivante };
+        }
+        let reglages = self.reglages();
+        if let Role::Etage(etage) = &mut self.role {
+            etage.regler(&reglages);
+        }
+        true
     }
 
     /// Vrai s'il faut garder le son d'avant l'effet pour le mélanger à celui d'après.
@@ -67,6 +105,8 @@ pub struct Chaine {
     gorge: Gorge,
     gain: f32,
     gain_vise: f32,
+    /// Vrai tant qu'un réglage n'est pas arrivé à sa place.
+    glissade: bool,
     /// Son d'avant l'effet en cours, pour les dosages.
     avant: Vec<f32>,
 }
@@ -85,6 +125,7 @@ impl Chaine {
                 };
                 Rang {
                     noeud: *noeud,
+                    valeurs: noeud.valeurs,
                     role,
                     volume: Decibels(noeud.volume).gain(),
                     dosage: noeud.dosage,
@@ -96,6 +137,7 @@ impl Chaine {
             gorge: Gorge::default(),
             gain: 1.0,
             gain_vise: 1.0,
+            glissade: false,
             avant: Vec::with_capacity(BLOC_MAX),
         };
         chaine.regler(recette);
@@ -107,15 +149,29 @@ impl Chaine {
     pub fn regler(&mut self, recette: &Recette) {
         self.gain_vise = Decibels(recette.gain).gain();
         for (rang, noeud) in self.rangs.iter_mut().zip(actifs(recette)) {
-            if rang.noeud.modele.genre != noeud.modele.genre {
-                continue;
-            }
-            rang.noeud = *noeud;
-            let reglages = rang.reglages();
-            if let Role::Etage(etage) = &mut rang.role {
-                etage.regler(&reglages);
+            if rang.noeud.modele.genre == noeud.modele.genre {
+                rang.noeud = *noeud;
             }
         }
+        self.glissade = true;
+        self.reunir_gorge();
+    }
+
+    fn glisser(&mut self) {
+        self.glissade = false;
+        let mut gorge_touchee = false;
+        for rang in &mut self.rangs {
+            if rang.glisser() {
+                self.glissade = true;
+                gorge_touchee |= !matches!(rang.role, Role::Etage(_));
+            }
+        }
+        if gorge_touchee {
+            self.reunir_gorge();
+        }
+    }
+
+    fn reunir_gorge(&mut self) {
         let effets = self
             .rangs
             .iter()
@@ -123,7 +179,31 @@ impl Chaine {
         self.gorge = Gorge::reunir(effets);
     }
 
+    /// Transforme la voix, sur place.
     pub fn traiter(&mut self, bloc: &mut [f32]) {
+        // Un seul nombre infini resterait à jamais dans la mémoire des filtres et des échos.
+        for x in &mut *bloc {
+            *x = if x.is_finite() {
+                x.clamp(-ENTREE_MAX, ENTREE_MAX)
+            } else {
+                0.0
+            };
+        }
+        let mut reste = bloc;
+        while !reste.is_empty() {
+            let pas = if self.glissade {
+                self.glisser();
+                1
+            } else {
+                BLOC_MAX
+            };
+            let (morceau, suite) = reste.split_at_mut(pas.min(reste.len()));
+            self.passer(morceau);
+            reste = suite;
+        }
+    }
+
+    fn passer(&mut self, bloc: &mut [f32]) {
         for rang in &mut self.rangs {
             let se_dose = rang.se_dose();
             if se_dose {

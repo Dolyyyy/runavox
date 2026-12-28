@@ -39,6 +39,8 @@ struct Bande {
     voix: [Biquad; 2],
     cri: [Biquad; 2],
     volume_voix: Suiveur,
+    /// Le même, trop lent pour suivre les mots : la couleur de la voix en ce moment.
+    couleur_voix: Suiveur,
     volume_cri: Suiveur,
 }
 
@@ -51,14 +53,18 @@ impl Bande {
             voix: [filtre; 2],
             cri: [filtre; 2],
             volume_voix: Suiveur::new(0.02, 0.0022),
+            couleur_voix: Suiveur::new(0.0012, 0.00025),
             volume_cri: Suiveur::moyenne(0.0009).depuis(0.01),
         }
     }
 
-    /// Le cri, ramené au volume de la voix dans cette bande.
-    fn articuler(&mut self, voix: f32, cri: f32) -> f32 {
+    /// Le cri, ramené au volume de la voix dans cette bande : il suit les mots quand
+    /// `articulation` est à 1, et seulement la couleur et l'`elan` de la voix à 0.
+    fn articuler(&mut self, voix: f32, cri: f32, articulation: f32, elan: f32) -> f32 {
         let [a, b] = &mut self.voix;
-        let volume = self.volume_voix.suivre(b.tic(a.tic(voix)));
+        let voix = b.tic(a.tic(voix));
+        let couleur = self.couleur_voix.suivre(voix) * elan;
+        let volume = couleur + (self.volume_voix.suivre(voix) - couleur) * articulation;
         let [a, b] = &mut self.cri;
         let cri = b.tic(a.tic(cri));
         cri * volume / (self.volume_cri.suivre(cri) + 0.004)
@@ -69,8 +75,9 @@ pub(super) struct Bete {
     reglages: reglages::Bete,
     cri: Boucle,
     bandes: [Bande; BANDES],
-    volume_voix: Suiveur,
-    volume_cri: Suiveur,
+    /// Volume de la voix, vif puis lent : leur rapport dit si la voix se lance ou s'éteint.
+    volume_vif: Suiveur,
+    volume_lent: Suiveur,
     volume_grondement: Suiveur,
     consonnes: Biquad,
     grondement: Biquad,
@@ -88,8 +95,8 @@ impl Effet for Bete {
             reglages: *reglages,
             cri: Boucle::new(sons::matiere(reglages.bete.enregistrement())),
             bandes: std::array::from_fn(Bande::new),
-            volume_voix: Suiveur::new(0.02, 0.0018),
-            volume_cri: Suiveur::moyenne(0.0009),
+            volume_vif: Suiveur::new(0.02, 0.0018),
+            volume_lent: Suiveur::new(0.0012, 0.00025),
             volume_grondement: Suiveur::moyenne(0.0002).depuis(0.05),
             consonnes,
             grondement,
@@ -117,26 +124,29 @@ impl Bete {
         let presence = self.reglages.presence.0;
         let articulation = self.reglages.articulation.0;
         let part_voix = self.reglages.voix.0;
-        let articulee: f32 = self
+        // Sans l'élan, la bête traînerait après chaque mot et s'entendrait à part.
+        let elan = self.volume_vif.suivre(voix) / (self.volume_lent.suivre(voix) + 1e-4);
+        let bete: f32 = self
             .bandes
             .iter_mut()
-            .map(|bande| bande.articuler(voix, cri))
+            .map(|bande| bande.articuler(voix, cri, articulation, elan.min(2.0)))
             .sum();
         let secousse = self.secouer(cri, presence);
-        // Une bête qui n'articule pas suit au moins le volume de la voix.
-        let brute = cri * self.volume_voix.suivre(voix) / (self.volume_cri.suivre(cri) + 0.02);
         // Les consonnes viennent toujours de la vraie voix, sinon on ne comprend plus rien.
         let consonnes = self.consonnes.tic(voix) * articulation * (1.0 - part_voix) * 0.8;
-        voix * part_voix * secousse
-            + consonnes
-            + presence * (articulee * articulation * 1.3 + brute * (1.0 - articulation) * 1.1)
+        voix * part_voix * secousse + consonnes + bete * presence * 1.3 * (0.6 + 0.4 * articulation)
     }
 
     /// Le grondement de la bête secoue la voix elle-même : les deux ne font plus qu'une gorge.
     fn secouer(&mut self, cri: f32, presence: f32) -> f32 {
         let grondement = self.grondement.tic(cri);
         let volume = self.volume_grondement.suivre(grondement);
-        let secousse = (grondement / (volume * 1.6 + 0.004)).clamp(-1.6, 1.6);
-        1.0 + (presence * 1.1 * secousse).max(-0.95)
+        // Des arrondis plutôt que des bornes : un angle dans le volume s'entend comme un clic.
+        let secousse = presence * 1.76 * (grondement / (volume * 2.56 + 0.0064)).tanh();
+        if secousse > 0.0 {
+            1.0 + secousse
+        } else {
+            secousse.exp()
+        }
     }
 }
