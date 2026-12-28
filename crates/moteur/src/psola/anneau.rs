@@ -38,7 +38,7 @@ impl Anneau {
         if position < 1.0 {
             return 0.0;
         }
-        let i = position.floor() as usize;
+        let i = position as usize;
         let t = (position - i as f64) as f32;
         let (a, b, c, d) = (self.a(i - 1), self.a(i), self.a(i + 1), self.a(i + 2));
         let c1 = 0.5 * (c - a);

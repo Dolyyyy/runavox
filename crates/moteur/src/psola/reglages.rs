@@ -64,6 +64,10 @@ impl Default for Gorge {
     }
 }
 
+/// Un double parfaitement juste se confond avec la voix et la creuse : il hésite de quelques
+/// centièmes de ton.
+const JUSTESSE_DOUBLE: DemiTons = DemiTons(0.08);
+
 /// Personne n'a la même voix dans une foule : écart de hauteur et retard de chacun, en parts des
 /// réglages choisis.
 const FOULE: [(f32, f32); 5] = [
@@ -106,7 +110,7 @@ impl Gorge {
                     taille: d.taille,
                     volume: d.volume,
                     retard: d.retard,
-                    flou: DemiTons(0.0),
+                    flou: JUSTESSE_DOUBLE,
                 }),
                 Reglages::Foule(f) => gorge.ajouter_foule(f),
                 _ => {}

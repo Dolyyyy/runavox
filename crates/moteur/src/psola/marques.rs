@@ -3,6 +3,7 @@ use super::{
     anneau::Anneau,
     hauteur::{PERIODE_MAX, PERIODE_MIN, Voisement},
 };
+use crate::psola::sommet_parabole;
 use std::collections::VecDeque;
 
 /// Écart entre deux repères quand la voix n'a pas de hauteur : 5 ms.
@@ -30,26 +31,47 @@ impl Marques {
         Self(marques)
     }
 
-    /// Repère le plus proche d'une position.
-    pub fn proche(&self, position: f64) -> Marque {
+    /// Repère le plus proche d'une position, et son voisin de l'autre côté avec sa part, de 0 à une
+    /// demie, quand les deux appartiennent à la même voyelle.
+    pub fn autour(&self, position: f64) -> (Marque, Option<(Marque, f32)>) {
+        let distance = |k: usize| (self.0[k].position - position).abs();
         let mut k = self.0.len() - 1;
-        while k > 0
-            && (self.0[k - 1].position - position).abs() <= (self.0[k].position - position).abs()
-        {
+        while k > 0 && distance(k - 1) <= distance(k) {
             k -= 1;
         }
-        self.0[k]
+        let proche = self.0[k];
+        let voisin = if proche.position > position {
+            k.checked_sub(1)
+        } else {
+            Some(k + 1)
+        };
+        let voisin = voisin
+            .and_then(|k| self.0.get(k))
+            .filter(|v| v.voisee && proche.voisee)
+            .map(|v| {
+                let ecart = (v.position - proche.position).abs().max(1.0);
+                let part = ((proche.position - position).abs() / ecart).min(0.5) as f32;
+                // Au carré : on ne mélange franchement qu'au milieu, pour garder l'air de la voix,
+                // que deux périodes n'ont pas en commun.
+                (*v, 2.0 * part * part)
+            });
+        (proche, voisin)
     }
 
-    /// Pose les repères jusqu'à `maintenant`, en gardant de quoi lire toute la dernière période.
-    pub fn avancer(&mut self, son: &Anneau, maintenant: u64, voisement: Voisement) {
+    /// Pose les repères dont la synthèse aura besoin pour des grains centrés jusqu'à `besoin`. Pas
+    /// plus loin : plus on attend, mieux la mesure de la hauteur est centrée sur le repère, et moins
+    /// les débuts et fins de voyelles sont pris pour des consonnes.
+    pub fn avancer(&mut self, son: &Anneau, recus: u64, besoin: f64, voisement: Voisement) {
         let (periode, voisee) = match voisement {
             Voisement::Voise(periode) => (periode, true),
             Voisement::Sourd => (PERIODE_SOURDE, false),
         };
+        // Il faut pouvoir lire toute la période autour du repère, qui se décale un peu en se calant.
+        let lisible = recus as f64 - 1.25 * periode as f64 - 4.0;
+        let limite = lisible.min(besoin + 0.7 * periode as f64);
         while let Some(&derniere) = self.0.back() {
             let visee = derniere.position + periode as f64;
-            if visee + 1.25 * periode as f64 + 4.0 > maintenant as f64 {
+            if visee > limite {
                 break;
             }
             let position = match (voisee, derniere.voisee) {
@@ -74,38 +96,44 @@ impl Marques {
     }
 }
 
-/// Positions essayées autour de celle qu'on vise, une sur deux.
-fn essais(jeu: i64) -> impl Iterator<Item = i64> {
-    (-jeu..=jeu).step_by(2)
+/// Ressemblance entre deux périodes, de -1 à 1, sur un échantillon sur trois.
+fn ressemblance(son: &Anneau, a: i64, b: i64, demi: i64) -> f32 {
+    let (mut produit, mut energie_a, mut energie_b) = (0.0f32, 1e-9f32, 1e-9f32);
+    for k in (-demi..=demi).step_by(3) {
+        let (x, y) = (son.a_ou_zero(a + k), son.a_ou_zero(b + k));
+        produit += x * y;
+        energie_a += x * x;
+        energie_b += y * y;
+    }
+    produit / (energie_a * energie_b).sqrt()
 }
 
-/// Endroit où la voix ressemble le plus à la période d'avant.
+/// Endroit où la voix ressemble le plus à la période d'avant, plus fin que l'échantillon : un
+/// repère qui tremble d'un échantillon s'entend comme un grain sur les voyelles tenues.
 fn caler_sur(son: &Anneau, precedente: f64, visee: f64, periode: f32) -> f64 {
-    let jeu = (periode * 0.18) as i64;
+    let jeu = (periode * 0.18).max(4.0) as i64;
     let demi = (periode * 0.5) as i64;
-    let (base, precedente) = (visee.round() as i64, precedente.round() as i64);
-    let score = |d: i64| {
-        let (mut produit, mut energie_avant, mut energie) = (0.0f32, 1e-9f32, 1e-9f32);
-        for k in (-demi..=demi).step_by(3) {
-            let (x, y) = (son.a_ou_zero(precedente + k), son.a_ou_zero(base + d + k));
-            produit += x * y;
-            energie_avant += x * x;
-            energie += y * y;
-        }
-        produit / (energie_avant * energie).sqrt() - 0.1 * (d as f32 / jeu.max(1) as f32).abs()
-    };
-    (base + meilleur(essais(jeu), score)) as f64
+    let (base, avant) = (visee.round() as i64, precedente.round() as i64);
+    let score =
+        |d: i64| ressemblance(son, avant, base + d, demi) - 0.1 * (d as f32 / jeu as f32).abs();
+    let gros = meilleur((-jeu..=jeu).step_by(2), score);
+    let fin = meilleur(gros - 1..=gros + 1, score);
+    let sommet = sommet_parabole([score(fin - 1), score(fin), score(fin + 1)]);
+    // Ce que l'arrondi du repère d'avant avait laissé de côté.
+    let reste = precedente - avant as f64;
+    (base + fin) as f64 + sommet as f64 + reste
 }
 
 /// Début d'une voyelle : on se cale sur le plus fort de la première période.
 fn plus_fort(son: &Anneau, visee: f64, periode: f32) -> f64 {
     let base = visee.round() as i64;
+    let jeu = (periode * 0.5) as i64;
     let score = |d: i64| {
         (-8..=8)
             .map(|k| son.a_ou_zero(base + d + k).abs())
             .sum::<f32>()
     };
-    (base + meilleur(essais((periode * 0.5) as i64), score)) as f64
+    (base + meilleur((-jeu..=jeu).step_by(2), score)) as f64
 }
 
 /// Premier essai au meilleur score.

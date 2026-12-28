@@ -33,6 +33,7 @@ mod volume;
 
 pub use chaine::Chaine;
 pub use filtre::Biquad;
+pub(crate) use filtre::Cote;
 pub use limiteur::Limiteur;
 pub use porte::Porte;
 

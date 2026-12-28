@@ -25,7 +25,7 @@ struct Coefficients {
 
 /// Côté du spectre que relève ou abaisse un plateau.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Cote {
+pub(crate) enum Cote {
     Graves,
     Aigus,
 }
@@ -85,7 +85,7 @@ impl Biquad {
     }
 
     /// Relève ou abaisse tout un côté du spectre.
-    pub(super) fn plateau(&mut self, coupure: Hertz, gain: Decibels, cote: Cote) {
+    pub(crate) fn plateau(&mut self, coupure: Hertz, gain: Decibels, cote: Cote) {
         let a = 10f32.powf(gain.0 / 40.0);
         let (sinus, c) = angle(coupure);
         let signe = match cote {

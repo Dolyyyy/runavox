@@ -1,5 +1,5 @@
 //! Détection de la hauteur de la voix : corrélation normalisée (méthode de McLeod) sur 30 ms.
-use super::{FE, habitude::apprendre};
+use super::{FE, habitude::apprendre, sommet_parabole};
 use std::collections::VecDeque;
 
 /// Périodes extrêmes d'une voix, en échantillons : de 480 à 72 Hz.
@@ -91,13 +91,12 @@ impl Detecteur {
         let retard = pics()
             .find(|&r| ressemblance[r] > 0.87 * meilleure)
             .unwrap_or(RETARD_MIN);
-        let (a, m, z) = (
+        let voisins = [
             ressemblance[retard - 1],
             ressemblance[retard],
             ressemblance[retard + 1],
-        );
-        let sommet = 0.5 * (a - z) / (a - 2.0 * m + z - 1e-9);
-        let periode = (retard as f32 + sommet.clamp(-0.5, 0.5)) * DECIMATION as f32;
+        ];
+        let periode = (retard as f32 + sommet_parabole(voisins)) * DECIMATION as f32;
         Some(periode.clamp(PERIODE_MIN, PERIODE_MAX))
     }
 }
