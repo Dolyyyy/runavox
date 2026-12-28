@@ -14,8 +14,9 @@ mod touches;
 mod ui;
 
 use eframe::egui;
-use etat::{Dossier, Etat};
+use etat::{Dossier, Etat, Instance};
 use runavox_moteur::{ancien as params, effets, noeuds, psola, sons, voix};
+use std::time::Duration;
 
 const TAILLE_ICONE: u32 = 64;
 
@@ -25,7 +26,13 @@ fn main() -> eframe::Result {
         return Ok(());
     }
     let apres_maj = arguments.iter().any(|argument| argument == maj::APRES_MAJ);
-    let etat = Etat::demarrer(Dossier::personnel(), apres_maj);
+    let patience = Duration::from_secs(if apres_maj { 15 } else { 0 });
+    let dossier = Dossier::personnel();
+    // Déjà ouverte : sa fenêtre passe devant et celle-ci s'arrête là.
+    let Some(_instance) = Instance::prendre(&dossier, patience) else {
+        return Ok(());
+    };
+    let etat = Etat::demarrer(dossier, apres_maj);
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Runavox")

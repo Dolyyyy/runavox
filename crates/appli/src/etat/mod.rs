@@ -5,6 +5,7 @@
 mod bruitages;
 mod cartes;
 mod dossier;
+mod instance;
 mod phrase;
 mod raccourcis;
 mod reglages;
@@ -15,6 +16,7 @@ mod voix;
 mod essais;
 
 pub use dossier::{Dossier, ecrire_d_un_coup};
+pub use instance::Instance;
 pub use reglages::{Action, Reglages};
 
 use crate::{
@@ -147,6 +149,9 @@ impl Etat {
         self.ranger_phrase();
         self.retenir_note();
         self.ecrire();
+        if instance::appelee(&self.dossier) {
+            self.se_montrer();
+        }
     }
 
     fn retenir_note(&self) {
@@ -170,6 +175,15 @@ impl Etat {
     pub fn repeindre(&self) {
         if let Some(contexte) = self.ctx.get() {
             contexte.request_repaint();
+        }
+    }
+
+    /// Ramène la fenêtre devant.
+    fn se_montrer(&self) {
+        use eframe::egui::ViewportCommand;
+        if let Some(contexte) = self.ctx.get() {
+            contexte.send_viewport_cmd(ViewportCommand::Minimized(false));
+            contexte.send_viewport_cmd(ViewportCommand::Focus);
         }
     }
 
