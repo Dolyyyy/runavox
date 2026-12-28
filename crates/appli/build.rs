@@ -15,7 +15,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let sortie = PathBuf::from(env::var("OUT_DIR")?);
     fs::write(sortie.join("icones.rs"), table_des_icones()?)?;
     if env::var_os("CARGO_CFG_WINDOWS").is_some() && Path::new(RESSOURCES).exists() {
-        let ressources = fs::canonicalize(RESSOURCES)?;
+        // `canonicalize` rendrait un chemin en `\\\\?\\` que l'éditeur de liens de Microsoft refuse.
+        let ressources = std::path::absolute(RESSOURCES)?;
         println!("cargo:rustc-link-arg-bins={}", ressources.display());
     }
     Ok(())
