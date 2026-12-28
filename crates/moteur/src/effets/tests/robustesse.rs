@@ -45,7 +45,14 @@ fn les_reglages_extremes_restent_finis_et_raisonnables() {
 
 #[test]
 fn une_entree_aberrante_ne_casse_rien() {
-    let aberrations = [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 1e30, -1e30, 1e-40];
+    let aberrations = [
+        f32::NAN,
+        f32::INFINITY,
+        f32::NEG_INFINITY,
+        1e30,
+        -1e30,
+        1e-40,
+    ];
     for modele in MODELES.iter() {
         let mut chaine = Chaine::new(&seul(Noeud::de(modele)));
         let mut mauvais: Vec<f32> = aberrations.iter().copied().cycle().take(4800).collect();
@@ -120,7 +127,9 @@ fn tourner_un_bouton_ne_clique_pas() {
                 let permis = 1.5 * fixe(depart).max(fixe(arrivee)) + 0.06 * crete;
                 if clic > permis {
                     let bouton = format!("{} {}", modele.id, reglage.nom);
-                    clics.push(format!("{bouton} de {depart} à {arrivee} : {clic} > {permis}"));
+                    clics.push(format!(
+                        "{bouton} de {depart} à {arrivee} : {clic} > {permis}"
+                    ));
                 }
             }
         }
@@ -149,10 +158,7 @@ fn doser_un_effet_ou_changer_son_volume_ne_clique_pas() {
             chaine.regler(&recette(dosage, volume));
             chaine.traiter(morceau);
         }
-        let (clic, permis) = (
-            cassure(&son[9000..]),
-            2.0 * cassure(&fixe[9000..]) + 0.004,
-        );
+        let (clic, permis) = (cassure(&son[9000..]), 2.0 * cassure(&fixe[9000..]) + 0.004);
         assert!(clic < permis, "{texte} : {clic} > {permis}");
     }
 }
