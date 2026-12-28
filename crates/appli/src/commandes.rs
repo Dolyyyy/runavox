@@ -1,6 +1,10 @@
 //! Commandes sans fenêtre : diagnostic et vérifications de l'exe.
-use crate::{coeur::Partage, psola::FE, voix};
-use std::sync::mpsc;
+use crate::{
+    audio::Choix,
+    coeur::{Partage, liaison},
+    psola::FE,
+    voix,
+};
 
 pub fn lancer(a: &[String]) -> bool {
     let Some(q) = a.get(1) else { return false };
@@ -32,9 +36,14 @@ pub fn lancer(a: &[String]) -> bool {
             } else {
                 "Micro virtuel : present\r\n"
             };
-            let (_t, r) = mpsc::channel();
+            let (_commande, reception) = liaison();
             let p = Partage::new();
-            match crate::audio::ouvrir(&m, &j, &k, r, p.clone(), &voix::livrees()[0].recette) {
+            let choix = Choix {
+                micro: m,
+                jeu: j,
+                casque: k,
+            };
+            match crate::audio::ouvrir(&choix, reception, p.clone(), &voix::livrees()[0].recette) {
                 Err(e) => o += &format!("ERREUR : {e}\r\n"),
                 Ok(f) => {
                     std::thread::sleep(std::time::Duration::from_secs(3));

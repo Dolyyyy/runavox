@@ -4,6 +4,8 @@ mod cable;
 mod coeur;
 mod commandes;
 mod communaute;
+#[cfg(test)]
+mod essais;
 mod etat;
 mod maj;
 mod phrase;

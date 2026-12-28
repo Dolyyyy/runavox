@@ -3,18 +3,18 @@
 use crate::{
     audio,
     cable::{self, Pose},
-    coeur::{Ordre, Partage},
+    coeur::{Commande, Ordre, Partage, Volumes, liaison},
     communaute,
     effets::Chaine,
     maj::{self, Etape},
     noeuds::Recette,
-    phrase,
     params::Params,
-    psola,
+    phrase, psola,
     sons::{self, Echantillon},
     touches::{self, Touche},
     voix::{self, Voix},
 };
+use runavox_moteur::unites::{Decibels, Part};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
@@ -22,7 +22,6 @@ use std::{
     sync::{
         Arc, Mutex, MutexGuard, OnceLock,
         atomic::{AtomicBool, Ordering::Relaxed},
-        mpsc::{Sender, channel},
     },
     time::{Duration, Instant},
 };
@@ -126,7 +125,7 @@ pub struct EtatAudio {
 
 pub struct Etat {
     r: Mutex<Reglages>,
-    tx: Mutex<Option<Sender<Ordre>>>,
+    tx: Mutex<Option<Commande>>,
     pub partage: Arc<Partage>,
     pub banque: Mutex<HashMap<String, Echantillon>>,
     pub audio: Mutex<EtatAudio>,
@@ -310,8 +309,8 @@ impl Etat {
         }
     }
     pub fn ordre(&self, o: Ordre) {
-        if let Some(t) = &*verrou(&self.tx) {
-            let _ = t.send(o);
+        if let Some(t) = &mut *verrou(&self.tx) {
+            t.envoyer(o)
         }
     }
 
@@ -323,10 +322,12 @@ impl Etat {
         p.ecoute.store(r.ecoute, Relaxed);
         p.anti_bruit.store(r.anti_bruit, Relaxed);
         p.sons_micro.store(r.sons_micro, Relaxed);
-        p.set_vol_micro(r.vol_micro);
-        p.set_vol_ecoute(r.vol_ecoute);
-        p.set_vol_sons(r.vol_sons);
-        p.set_porte_db(r.porte_db);
+        p.regler_volumes(Volumes {
+            micro: Part(r.vol_micro),
+            casque: Part(r.vol_ecoute),
+            bruitages: Part(r.vol_sons),
+        });
+        p.regler_porte(Decibels(r.porte_db));
         drop(r);
         self.sauver()
     }
@@ -356,25 +357,20 @@ impl Etat {
                 if liste.cable().is_some() {
                     *verrou(&self.pose) = Pose::Rien
                 }
-                let (mut m, mut j, mut c) = {
+                let voulu = {
                     let r = self.r();
-                    (r.micro.clone(), r.jeu.clone(), r.casque.clone())
+                    audio::Choix {
+                        micro: r.micro.clone(),
+                        jeu: r.jeu.clone(),
+                        casque: r.casque.clone(),
+                    }
                 };
-                // VB-CABLE se met souvent par défaut à l'installation : s'écouter ou parler dedans ferait une boucle.
-                if m.is_empty() || !liste.micros.iter().any(|x| x.id == m) {
-                    m = liste.micro_normal()
-                }
-                if c.is_empty() || !liste.sorties.iter().any(|x| x.id == c) {
-                    c = liste.casque_normal()
-                }
-                if j.is_empty() || !liste.sorties.iter().any(|x| x.id == j) {
-                    j = liste.cable().map(|x| x.id.clone()).unwrap_or_default()
-                }
-                let (t, rx) = channel();
+                let choix = audio::Choix::parmi(&liste, &voulu);
+                let (t, reception) = liaison();
                 let p = self.courante().recette;
-                let res = audio::ouvrir(&m, &j, &c, rx, self.partage.clone(), &p);
+                let res = audio::ouvrir(&choix, reception, self.partage.clone(), &p);
                 let mut n = EtatAudio {
-                    cable: !j.is_empty(),
+                    cable: !choix.jeu.is_empty(),
                     liste,
                     erreur: None,
                     marche: false,
@@ -393,6 +389,9 @@ impl Etat {
                 }
                 *verrou(&self.audio) = n;
                 self.repeindre();
+            }
+            if let Some(t) = &mut *verrou(&self.tx) {
+                t.vider_rebuts()
             }
             self.ranger_phrase();
             let h = psola::habitude();
