@@ -1,5 +1,6 @@
 //! Grandeurs physiques. Chacune a son type : on ne peut pas passer des hertz là où le moteur
 //! attend des demi-tons, et les conversions ne sont écrites qu'ici.
+use serde::{Deserialize, Serialize};
 
 /// Fréquence d'échantillonnage du moteur, en hertz. Les cartes son sont converties autour.
 pub const FREQUENCE: f32 = 48_000.0;
@@ -7,7 +8,7 @@ pub const FREQUENCE: f32 = 48_000.0;
 macro_rules! unites {
     ($($(#[$doc:meta])* $nom:ident)*) => {$(
         $(#[$doc])*
-        #[derive(Clone, Copy, Debug, Default, PartialEq, PartialOrd)]
+        #[derive(Clone, Copy, Debug, Default, PartialEq, PartialOrd, Serialize, Deserialize)]
         pub struct $nom(pub f32);
 
         impl From<f32> for $nom {
@@ -52,6 +53,22 @@ impl Decibels {
     #[must_use]
     pub fn depuis_gain(gain: f32) -> Self {
         Self(20.0 * gain.max(1e-6).log10())
+    }
+
+    /// Ramène entre deux bornes. Ce qui n'est pas un nombre devient 0 dB.
+    #[must_use]
+    pub fn borner(self, min: Self, max: Self) -> Self {
+        if self.0.is_finite() {
+            Self(self.0.clamp(min.0, max.0))
+        } else {
+            Self(0.0)
+        }
+    }
+
+    /// Arrondi au dixième : personne n'entend plus fin.
+    #[must_use]
+    pub fn arrondi(self) -> Self {
+        Self((self.0 * 10.0).round() / 10.0)
     }
 }
 
@@ -100,6 +117,16 @@ mod tests {
             assert!((Decibels::depuis_gain(Decibels(db).gain()).0 - db).abs() < 1e-3);
         }
         assert!(Decibels::depuis_gain(0.0).0 <= -100.0);
+    }
+
+    #[test]
+    fn un_volume_piege_est_ramene_dans_ses_bornes() {
+        let borner = |valeur| Decibels(valeur).borner(Decibels(-24.0), Decibels(24.0)).0;
+        assert_eq!(borner(1e30), 24.0);
+        assert_eq!(borner(-99.0), -24.0);
+        assert_eq!(borner(f32::NAN), 0.0);
+        assert_eq!(borner(f32::INFINITY), 0.0);
+        assert_eq!(Decibels(-2.84).arrondi(), Decibels(-2.8));
     }
 
     #[test]
