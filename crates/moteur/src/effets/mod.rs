@@ -1,0 +1,52 @@
+//! Les effets posés sur la voix, un fichier par effet, et la chaîne qui les enfile.
+//!
+//! Un effet reçoit ses réglages déjà typés et transforme le son bloc par bloc, sur le fil audio :
+//! il réserve toute sa mémoire dans [`Effet::new`].
+mod abime;
+mod battement;
+mod bete;
+mod boucle;
+mod bruitage;
+mod chaine;
+mod choeur;
+mod compresseur;
+mod echo;
+mod etage;
+mod filtre;
+mod fond;
+pub(crate) mod hasard;
+mod inverse;
+mod limiteur;
+mod metal;
+mod miroitement;
+mod phase;
+mod porte;
+mod repos;
+mod retard;
+mod salle;
+mod saturation;
+mod suiveur;
+mod tonalite;
+mod tourbillon;
+mod tuyau;
+mod volume;
+
+pub use chaine::Chaine;
+pub use filtre::Biquad;
+pub use limiteur::Limiteur;
+pub use porte::Porte;
+
+/// Un effet qui transforme la voix.
+trait Effet {
+    /// Ses réglages, décrits dans `genres.rs`.
+    type Reglages;
+
+    /// Prépare l'effet, hors du fil audio.
+    fn new(reglages: &Self::Reglages) -> Self;
+
+    /// Change les réglages en direct, sans interrompre le son.
+    fn regler(&mut self, reglages: &Self::Reglages);
+
+    /// Transforme un morceau de son, sur place.
+    fn traiter(&mut self, bloc: &mut [f32]);
+}
