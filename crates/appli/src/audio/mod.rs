@@ -15,6 +15,8 @@ mod cartes;
 mod essais;
 
 pub use appareils::{Appareil, Choix, Liste, est_cable, virtuel};
+#[cfg(all(test, not(windows)))]
+pub use cartes::PRISES;
 pub use cartes::{Flux, lister, ouvrir};
 
 use crate::{

@@ -17,7 +17,7 @@ pub fn afficher(ui: &mut Ui, contexte: &mut Contexte) {
     if let Some(erreur) = &audio.erreur {
         panne(ui, contexte, &audio, erreur);
     }
-    if !audio.marche || audio.cable {
+    if !audio.marche || audio.cable || audio.cable_occupe() {
         return;
     }
     if contexte.page == Page::Labo {
@@ -28,7 +28,9 @@ pub fn afficher(ui: &mut Ui, contexte: &mut Contexte) {
 }
 
 fn panne(ui: &mut Ui, contexte: &mut Contexte, audio: &EtatAudio, erreur: &str) {
-    let (couleur, titre) = if audio.marche {
+    let (couleur, titre) = if audio.cable_occupe() {
+        (ROUGE, "Personne ne t'entend")
+    } else if audio.marche {
         (OR, "Un appareil manque")
     } else {
         (ROUGE, "Le son est arrêté")

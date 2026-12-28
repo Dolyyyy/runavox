@@ -43,7 +43,7 @@ impl Gardien {
         if debranche {
             return self.attendu(ATTENTE_APRES_ECHEC);
         }
-        // Tout marche, mais sans micro virtuel : on guette son installation.
+        // Tout marche, mais sans micro virtuel : on guette son installation, ou qu'il se libère.
         if verrou(&etat.audio).cable || !self.attendu(ATTENTE_DU_CABLE) {
             return false;
         }
@@ -74,30 +74,41 @@ impl Gardien {
             }
         };
         let choix = Choix::parmi(&liste, &voulu);
-        // La commande est posée avant de lire la voix : un choix fait pendant l'ouverture
-        // arrive ainsi au nouveau fil audio au lieu de se perdre.
-        let (commande, reception) = liaison();
-        *verrou(&etat.commande) = Some(commande);
-        let recette = etat.courante().recette;
-        let ouverture = audio::ouvrir(&choix, reception, etat.partage.clone(), &recette);
-        let (marche, erreur) = match ouverture {
+        let mut ouverture = Self::ouvrir(etat, &choix);
+        let bloque = matches!(&ouverture, Ok(flux) if !flux.jeu_ouvert);
+        if let Some(jumelle) = liste.jumelle(&choix.jeu).filter(|_| bloque) {
+            // Une carte prise ne se rouvre pas : on lâche tout avant d'essayer l'autre entrée.
+            drop(ouverture);
+            let jeu = jumelle.id.clone();
+            ouverture = Self::ouvrir(etat, &Choix { jeu, ..choix });
+        }
+        let (marche, cable, erreur) = match ouverture {
             Ok(flux) => {
-                let avis = flux.avis.clone();
+                let (cable, avis) = (flux.jeu_ouvert, flux.avis.clone());
                 self.flux = Some(flux);
-                (true, avis)
+                (true, cable, avis)
             }
             Err(erreur) => {
                 *verrou(&etat.commande) = None;
-                (false, Some(erreur))
+                (false, false, Some(erreur))
             }
         };
         *verrou(&etat.audio) = EtatAudio {
             liste,
             erreur,
             marche,
-            cable: !choix.jeu.is_empty(),
+            cable,
         };
         etat.repeindre();
+    }
+
+    fn ouvrir(etat: &Etat, choix: &Choix) -> Result<Flux, String> {
+        // La commande est posée avant de lire la voix : un choix fait pendant l'ouverture
+        // arrive ainsi au nouveau fil audio au lieu de se perdre.
+        let (commande, reception) = liaison();
+        *verrou(&etat.commande) = Some(commande);
+        let recette = etat.courante().recette;
+        audio::ouvrir(choix, reception, etat.partage.clone(), &recette)
     }
 }
 
@@ -180,4 +191,40 @@ fn attendre_cable() -> bool {
         }
         present
     })
+}
+
+#[cfg(all(test, not(windows)))]
+mod tests {
+    use super::*;
+    use crate::{audio::PRISES, essais::DossierProvisoire};
+
+    #[test]
+    fn un_cable_occupe_passe_par_son_autre_entree() {
+        let provisoire = DossierProvisoire::new("cable-pris");
+        let etat = Etat::nouveau(provisoire.donnees());
+        PRISES.set(&["CABLE Input"]);
+        Gardien::default().passer(&etat);
+        let audio = etat.lire(&etat.audio);
+        assert!(audio.marche && audio.cable && !audio.cable_occupe());
+        assert_eq!(audio.erreur, None);
+    }
+
+    #[test]
+    fn un_cable_occupe_se_voit_et_revient_tout_seul() {
+        let provisoire = DossierProvisoire::new("cable-occupe");
+        let etat = Etat::nouveau(provisoire.donnees());
+        let mut gardien = Gardien::default();
+        PRISES.set(&["CABLE Input", "CABLE In 16ch"]);
+        gardien.passer(&etat);
+        let audio = etat.lire(&etat.audio);
+        assert!(audio.marche && audio.cable_occupe());
+        assert!(audio.erreur.is_some());
+        // L'autre programme se ferme, et le délai d'attente est passé.
+        PRISES.set(&[]);
+        gardien.dernier_essai = None;
+        gardien.passer(&etat);
+        let audio = etat.lire(&etat.audio);
+        assert!(audio.cable && !audio.cable_occupe());
+        assert_eq!(audio.erreur, None);
+    }
 }

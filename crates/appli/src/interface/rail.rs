@@ -95,6 +95,9 @@ fn resumer(audio: &EtatAudio) -> (Color32, &str, &str) {
     if !audio.marche {
         let raison = audio.erreur.as_deref().unwrap_or("Ouverture du micro…");
         (ROUGE, "Son arrêté", raison)
+    } else if audio.cable_occupe() {
+        let suite = "Un autre programme tient le câble. Runavox réessaie tout seul.";
+        (ROUGE, "Micro virtuel occupé", suite)
     } else if !audio.cable {
         let suite = "Le jeu ne t'entend pas encore transformé.";
         (OR, "Micro virtuel absent", suite)

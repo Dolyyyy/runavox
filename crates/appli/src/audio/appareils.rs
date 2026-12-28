@@ -17,9 +17,24 @@ pub struct Liste {
 impl Liste {
     /// Le câble virtuel : ce qu'on y joue ressort comme un micro dans le jeu.
     pub fn cable(&self) -> Option<&Appareil> {
-        self.sorties
-            .iter()
-            .find(|appareil| est_cable(&appareil.nom))
+        let cables = || {
+            self.sorties
+                .iter()
+                .filter(|appareil| est_cable(&appareil.nom))
+        };
+        cables()
+            .find(|appareil| contient(&appareil.nom, &["cable input"]))
+            .or_else(|| cables().next())
+    }
+    /// L'autre entrée du même câble. VB-CABLE en a deux, « CABLE Input » et « CABLE In 16ch »,
+    /// qui sortent au même endroit, mais Windows refuse d'ouvrir l'une quand un programme joue
+    /// déjà dans l'autre.
+    pub fn jumelle(&self, id: &str) -> Option<&Appareil> {
+        let choisie = self.sorties.iter().find(|appareil| appareil.id == id)?;
+        let cable = pilote(&choisie.nom)?;
+        self.sorties.iter().find(|appareil| {
+            appareil.id != id && est_cable(&appareil.nom) && pilote(&appareil.nom) == Some(cable)
+        })
     }
     pub fn micro_normal(&self) -> String {
         normal(&self.micros, &self.micro_defaut)
@@ -71,6 +86,11 @@ fn normal(appareils: &[Appareil], defaut: &str) -> String {
         .unwrap_or_default()
 }
 
+/// Ce qui est entre parenthèses à la fin du nom.
+fn pilote(nom: &str) -> Option<&str> {
+    nom.split_once('(').map(|(_, pilote)| pilote)
+}
+
 pub fn virtuel(nom: &str) -> bool {
     est_cable(nom) || contient(nom, &["cable output", "voicemeeter", "voicemod"])
 }
@@ -119,6 +139,23 @@ mod tests {
         assert_eq!(choix.micro, "id:Micro USB");
         assert_eq!(choix.casque, "id:Casque");
         assert_eq!(choix.jeu, "id:CABLE Input (VB-Audio Virtual Cable)");
+    }
+
+    #[test]
+    fn l_entree_ordinaire_du_cable_passe_avant_celle_a_16_canaux() {
+        let mut liste = liste();
+        // L'ordre dans lequel Windows les donne.
+        let seize = appareil("CABLE In 16ch (VB-Audio Virtual Cable)");
+        liste.sorties.insert(0, seize.clone());
+        liste
+            .sorties
+            .push(appareil("CABLE-A Input (VB-Audio Cable A)"));
+        let choix = Choix::parmi(&liste, &Choix::default());
+        assert_eq!(choix.jeu, "id:CABLE Input (VB-Audio Virtual Cable)");
+        assert_eq!(liste.jumelle(&choix.jeu), Some(&seize));
+        assert_eq!(liste.jumelle(&seize.id).map(|a| &a.id), Some(&choix.jeu));
+        assert_eq!(liste.jumelle("id:CABLE-A Input (VB-Audio Cable A)"), None);
+        assert_eq!(liste.jumelle("id:Casque"), None);
     }
 
     #[test]

@@ -20,6 +20,8 @@ pub struct Flux {
     _flux: Vec<Stream>,
     /// Une carte a été débranchée : il faut tout rouvrir.
     pub panne: Arc<AtomicBool>,
+    /// Ce qu'on y joue arrive bien au micro virtuel.
+    pub jeu_ouvert: bool,
     /// Une sortie n'a pas voulu s'ouvrir, mais le reste marche.
     pub avis: Option<String>,
 }
@@ -200,9 +202,11 @@ pub fn ouvrir(
     let panne = Arc::new(AtomicBool::new(false));
     let mut flux = vec![];
     let mut avis = None;
-    for (nom, trouvee, sortie) in [
-        ("Le micro virtuel", sortie_jeu, jeu),
-        ("Le casque", sortie_casque, casque),
+    let mut jeu_ouvert = false;
+    // Le micro virtuel en dernier : s'ils manquent tous les deux, c'est de lui qu'il faut parler.
+    for (nom, trouvee, sortie, est_le_jeu) in [
+        ("Le casque", sortie_casque, casque, false),
+        ("Le micro virtuel", sortie_jeu, jeu, true),
     ] {
         let Some((appareil, format)) = trouvee else {
             continue;
@@ -211,7 +215,10 @@ pub fn ouvrir(
             format.sample_format(),
             ouvrir_sortie(&appareil, format.into(), sortie, panne.clone())
         ) {
-            Ok(ouverte) => flux.push(ouverte),
+            Ok(ouverte) => {
+                flux.push(ouverte);
+                jeu_ouvert |= est_le_jeu;
+            }
             Err(erreur) => avis = Some(expliquer(nom, &erreur)),
         }
     }
@@ -224,6 +231,7 @@ pub fn ouvrir(
     Ok(Flux {
         _flux: flux,
         panne,
+        jeu_ouvert,
         avis,
     })
 }

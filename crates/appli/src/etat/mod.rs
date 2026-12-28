@@ -51,8 +51,15 @@ pub struct EtatAudio {
     pub erreur: Option<String>,
     /// Le micro est ouvert.
     pub marche: bool,
-    /// Le jeu a un micro virtuel à écouter.
+    /// Ce qu'on dit arrive au micro virtuel.
     pub cable: bool,
+}
+
+impl EtatAudio {
+    /// Le micro virtuel est installé, mais un autre programme empêche de l'ouvrir.
+    pub fn cable_occupe(&self) -> bool {
+        self.marche && !self.cable && self.liste.cable().is_some()
+    }
 }
 
 pub struct Etat {

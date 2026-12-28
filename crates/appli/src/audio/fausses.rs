@@ -18,10 +18,25 @@ const CADENCE: Duration = Duration::from_millis(10);
 const TRAME: usize = FREQUENCE as usize / 100;
 const CABLE_MICRO: &str = "CABLE Output (VB-Audio Virtual Cable)";
 const CABLE_SORTIE: &str = "CABLE Input (VB-Audio Virtual Cable)";
+const CABLE_SEIZE: &str = "CABLE In 16ch (VB-Audio Virtual Cable)";
+
+#[cfg(test)]
+thread_local! {
+    /// Sorties déjà prises par un autre programme.
+    pub static PRISES: std::cell::Cell<&'static [&'static str]> = const { std::cell::Cell::new(&[]) };
+}
+
+fn prise(_id: &str) -> bool {
+    #[cfg(test)]
+    return PRISES.get().iter().any(|prise| _id.contains(prise));
+    #[cfg(not(test))]
+    false
+}
 
 pub struct Flux {
     fin: Arc<AtomicBool>,
     pub panne: Arc<AtomicBool>,
+    pub jeu_ouvert: bool,
     pub avis: Option<String>,
 }
 
@@ -42,7 +57,7 @@ pub fn lister() -> Liste {
     };
     let mut sorties = appareils(&["Casque (essai)", "Haut-parleurs (essai)"]);
     if std::env::var_os("SANS_CABLE").is_none() {
-        sorties.extend(appareils(&[CABLE_SORTIE]));
+        sorties.extend(appareils(&[CABLE_SEIZE, CABLE_SORTIE]));
     }
     Liste {
         micros: appareils(&[CABLE_MICRO, "Microphone (essai)"]),
@@ -81,7 +96,8 @@ pub fn ouvrir(
     Ok(Flux {
         fin,
         panne: Arc::default(),
-        avis: None,
+        jeu_ouvert: !choix.jeu.is_empty() && !prise(&choix.jeu),
+        avis: prise(&choix.jeu).then(|| "Le micro virtuel est déjà pris.".into()),
     })
 }
 

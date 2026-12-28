@@ -45,10 +45,10 @@ Clique sur une voix et parle. Les mises à jour se font toutes seules.
 
 | Problème | Solution |
 | --- | --- |
-| Personne ne m'entend | Dans le jeu ou Discord, le micro doit être **CABLE Output**, pas ton vrai micro. |
+| Personne ne m'entend | Dans le jeu ou Discord, le micro doit être **CABLE Output**, pas ton vrai micro. Relance Discord s'il était déjà ouvert quand tu as installé Runavox. |
 | Le micro virtuel n'apparaît pas | Redémarre le PC une fois après son installation. |
 | Ça siffle quand je m'écoute | Mets un casque : tes haut-parleurs repassent dans ton micro. |
-| Ma voix est hachée sur Discord | Coupe la suppression du bruit de Discord (Krisp). Runavox a déjà la sienne. |
+| Ma voix est hachée sur Discord | Dans Discord › Voix et vidéo, mets la suppression du bruit sur **Aucune** et coupe la sensibilité automatique. Runavox enlève déjà le bruit. |
 | Je n'entends plus mon jeu | Windows a pris le câble comme sortie : remets ton casque dans les paramètres de son. |
 
 Autre chose ? [Ouvre un ticket](https://github.com/Dolyyyy/runavox/issues/new/choose).
