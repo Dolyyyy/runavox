@@ -1,0 +1,47 @@
+name: Catalogue des voix
+
+# Rassemble communaute/*.json dans un seul fichier que l'appli télécharge, sans nouvelle version.
+on:
+  push:
+    branches: [main]
+    paths: ["communaute/**", ".github/workflows/catalogue.yml"]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalogue
+  cancel-in-progress: false
+
+jobs:
+  catalogue:
+    name: Publie le catalogue
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Installe Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: outils
+      - name: Rassemble les voix
+        run: |
+          mkdir ../catalogue
+          cargo run --release --locked -p runavox-outils -- --catalogue communaute ../catalogue/catalogue.json
+      - name: Publie la branche catalogue
+        run: |
+          echo "Fichier fabriqué depuis le dossier communaute/ de la branche main. Ne pas le modifier ici." > ../catalogue/README.md
+          cd ../catalogue
+          export GIT_DIR="$GITHUB_WORKSPACE/.git" GIT_WORK_TREE="$PWD" GIT_INDEX_FILE="$RUNNER_TEMP/index"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all
+          c=$(git commit-tree "$(git write-tree)" -m "Catalogue des voix de la communauté")
+          git push --force origin "$c:refs/heads/catalogue"

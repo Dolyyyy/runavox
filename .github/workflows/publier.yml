@@ -1,0 +1,79 @@
+name: Publier
+
+# Chaque push sur main est contrôlé. S'il contient une nouveauté ou un correctif, une version
+# sort toute seule et l'appli de tout le monde se met à jour.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Forcer un numéro (exemple 1.0.0), sinon il est calculé
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publier
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Prochaine version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.calcul.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: calcul
+        env:
+          FORCEE: ${{ inputs.version }}
+        run: |
+          v=${FORCEE:-$(bash .github/scripts/version.sh prochaine)}
+          if [ -n "$v" ] && ! [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::numéro invalide"; exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if [ -n "$v" ]; then echo "Version $v"; else echo "Rien à publier"; fi >> "$GITHUB_STEP_SUMMARY"
+
+  controles:
+    name: Contrôles
+    needs: version
+    uses: ./.github/workflows/ci.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
+  publication:
+    name: Publication
+    needs: [version, controles]
+    if: needs.version.outputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: runavox-windows
+          path: sortie
+      # Preuve publique que cet exe vient bien de ce code, compilé par GitHub.
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: sortie/Runavox.exe
+      - name: Publie la version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          bash .github/scripts/version.sh notes "$VERSION" > notes.md
+          gh release create "v$VERSION" sortie/Runavox.exe sortie/version.json \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Runavox $VERSION" --notes-file notes.md

@@ -27,6 +27,8 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo run -p runavox-outils -- --rendre ma-voix.wav dossier/   # écouter toutes les voix
 cargo run -p runavox-outils -- --niveaux ma-voix.wav           # recaler le volume des voix
+cargo run -p runavox-outils -- --verifier                      # contrôler voix/ et communaute/
+cargo run -p runavox-outils -- --documentation                 # refaire voix/README.md
 ```
 
 Tout doit passer avant une PR ; l'intégration continue refait les mêmes contrôles, puis compile

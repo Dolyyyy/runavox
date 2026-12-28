@@ -3,7 +3,7 @@ use eframe::egui::{
     self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Stroke, TextStyle,
     vec2,
 };
-use runavox_moteur::voix::COMMUNAUTE;
+use runavox_moteur::voix::Categorie;
 use std::sync::Arc;
 
 pub const NUIT: Color32 = Color32::from_rgb(0x0c, 0x0e, 0x14);
@@ -32,16 +32,16 @@ pub const VIOLET: Color32 = Color32::from_rgb(0xba, 0x98, 0xe0);
 pub const TURQUOISE: Color32 = Color32::from_rgb(0x7f, 0xcb, 0xc4);
 pub const ROSE: Color32 = Color32::from_rgb(0xe8, 0x9a, 0xb8);
 
-pub fn couleur_categorie(categorie: &str) -> Color32 {
+pub fn couleur_categorie(categorie: Categorie) -> Color32 {
     match categorie {
-        "Sorciers" => OR,
-        "Créatures" => VERT,
-        "Esprits" => BLEU,
-        "Narration" => CUIVRE,
-        "Objets enchantés" => VIOLET,
-        "Classiques" => ARGENT,
-        COMMUNAUTE => TURQUOISE,
-        _ => ROSE,
+        Categorie::Sorciers => OR,
+        Categorie::Creatures => VERT,
+        Categorie::Esprits => BLEU,
+        Categorie::Narration => CUIVRE,
+        Categorie::ObjetsEnchantes => VIOLET,
+        Categorie::Classiques => ARGENT,
+        Categorie::Communaute => TURQUOISE,
+        Categorie::MesVoix => ROSE,
     }
 }
 

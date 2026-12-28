@@ -1,5 +1,5 @@
 //! Retrouver une voix ou un effet : filtres et recherche sans accents.
-use runavox_moteur::voix::Voix;
+use runavox_moteur::voix::{Categorie, Voix};
 
 /// Texte en minuscules et sans accents, pour comparer ce que les gens tapent vraiment.
 pub fn simplifier(texte: &str) -> String {
@@ -31,7 +31,7 @@ pub enum Filtre {
     #[default]
     Toutes,
     Favoris,
-    Categorie(&'static str),
+    Categorie(Categorie),
 }
 
 impl Filtre {
@@ -39,7 +39,7 @@ impl Filtre {
         match self {
             Self::Toutes => "Toutes",
             Self::Favoris => "Favoris",
-            Self::Categorie(nom) => nom,
+            Self::Categorie(categorie) => categorie.nom(),
         }
     }
 
@@ -51,7 +51,7 @@ impl Filtre {
         match self {
             Self::Toutes => true,
             Self::Favoris => favoris.contains(&voix.id),
-            Self::Categorie(nom) => voix.categorie == nom,
+            Self::Categorie(categorie) => voix.categorie == categorie,
         }
     }
 }
@@ -60,11 +60,11 @@ impl Filtre {
 mod tests {
     use super::*;
 
-    fn voix(nom: &str, categorie: &str) -> Voix {
+    fn voix(nom: &str, categorie: Categorie) -> Voix {
         Voix {
             id: simplifier(nom),
             nom: nom.into(),
-            categorie: categorie.into(),
+            categorie,
             ..Voix::default()
         }
     }
@@ -85,17 +85,17 @@ mod tests {
 
     #[test]
     fn une_recherche_passe_outre_le_filtre() {
-        let troll = voix("Troll", "Créatures");
-        let filtre = Filtre::Categorie("Sorciers");
+        let troll = voix("Troll", Categorie::Creatures);
+        let filtre = Filtre::Categorie(Categorie::Sorciers);
         assert!(!filtre.garde(&troll, "", &[]));
         assert!(filtre.garde(&troll, "tro", &[]));
     }
 
     #[test]
     fn les_filtres_gardent_ce_qu_ils_annoncent() {
-        let troll = voix("Troll", "Créatures");
+        let troll = voix("Troll", Categorie::Creatures);
         assert!(Filtre::Toutes.garde(&troll, "", &[]));
-        assert!(Filtre::Categorie("Créatures").garde(&troll, "", &[]));
+        assert!(Filtre::Categorie(Categorie::Creatures).garde(&troll, "", &[]));
         assert!(!Filtre::Favoris.garde(&troll, "", &[]));
         assert!(Filtre::Favoris.garde(&troll, "", &["troll".into()]));
     }

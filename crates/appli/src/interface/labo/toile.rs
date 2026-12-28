@@ -6,7 +6,7 @@ use crate::{
         composants::carre,
         theme::{CARTE_CLAIRE, GRIS, NUIT, OR, POINTILLE, TOILE, texte, voile},
     },
-    noeuds::Recette,
+    noeuds::{Famille, Recette},
     voix::Voix,
 };
 use eframe::egui::{
@@ -185,7 +185,7 @@ impl Labo {
             peindre_ajout(&scene.peintre, *centre, vif, choisi);
             if reponse.on_hover_text("Ajouter un effet ici").clicked() {
                 self.insertion = Some(i);
-                self.famille = self.famille.or(Some(0));
+                self.famille = self.famille.or(Some(Famille::Personnages));
             }
         }
     }
@@ -207,11 +207,11 @@ impl Labo {
             let couche = LayerId::new(Order::Tooltip, Id::unique("glisse"));
             let peintre = ui.ctx().layer_painter(couche);
             peintre.circle_filled(souris, 30.0, voile(CARTE_CLAIRE, 0.95));
-            peintre.circle_stroke(souris, 33.0, Stroke::new(2.0, teinte(modele)));
+            peintre.circle_stroke(souris, 33.0, Stroke::new(2.0, teinte(modele.famille)));
             let cadre = carre(souris, 36.0);
             contexte
                 .icones
-                .peindre(&peintre, modele.icone, cadre, teinte(modele));
+                .peindre(&peintre, modele.icone, cadre, teinte(modele.famille));
         }
         ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
         if ui.input(|entrees| entrees.pointer.any_down()) {

@@ -152,7 +152,7 @@ mod tests {
         let toutes = CITEES
             .iter()
             .copied()
-            .chain(FAMILLES.iter().map(|famille| famille.1))
+            .chain(FAMILLES.iter().map(|famille| famille.icone()))
             .chain(MODELES.iter().map(|modele| modele.icone))
             .chain(sons::LIVRES.iter().map(|bruit| bruit.icone))
             .chain(voix.iter().map(|voix| voix.icone.as_str()));

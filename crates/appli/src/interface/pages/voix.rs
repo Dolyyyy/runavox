@@ -10,7 +10,7 @@ use crate::{
         recherche::Filtre,
         theme::{CARTE, CARTE_CLAIRE, GRIS, OR, PARCHEMIN, couleur_categorie, gras, voile},
     },
-    voix::{CATEGORIES, COMMUNAUTE, MES_VOIX, Voix},
+    voix::{Categorie, Voix},
 };
 use eframe::egui::{
     Align2, Color32, CursorIcon, Rect, Response, RichText, ScrollArea, Sense, Stroke, StrokeKind,
@@ -67,7 +67,9 @@ impl PageVoix {
     }
 
     fn filtres(&mut self, ui: &mut Ui) {
-        let categories = CATEGORIES.into_iter().chain([COMMUNAUTE, MES_VOIX]);
+        let categories = Categorie::DES_FICHES
+            .into_iter()
+            .chain([Categorie::Communaute, Categorie::MesVoix]);
         let tous = [Filtre::Toutes, Filtre::Favoris]
             .into_iter()
             .chain(categories.map(Filtre::Categorie));
@@ -76,7 +78,7 @@ impl PageVoix {
             for filtre in tous {
                 let couleur = match filtre {
                     Filtre::Toutes | Filtre::Favoris => OR,
-                    Filtre::Categorie(nom) => couleur_categorie(nom),
+                    Filtre::Categorie(categorie) => couleur_categorie(categorie),
                 };
                 if puce(ui, filtre.nom(), self.filtre == filtre, couleur) {
                     self.filtre = filtre;
@@ -89,7 +91,7 @@ impl PageVoix {
         let texte = match self.filtre {
             _ if !self.recherche.trim().is_empty() => "Aucune voix ne correspond.",
             Filtre::Favoris => "Pas encore de favori : clique sur l'étoile d'une voix.",
-            Filtre::Categorie(COMMUNAUTE) => {
+            Filtre::Categorie(Categorie::Communaute) => {
                 "Aucune voix reçue pour l'instant. Crées-en une dans le Labo, \
                  puis « Proposer à tous »."
             }
@@ -145,7 +147,7 @@ fn peindre_carte(ui: &Ui, contexte: &Contexte, voix: &Voix, cadre: Rect, reponse
         let reglages = contexte.etat.r();
         (reglages.voix == voix.id, reglages.actif)
     };
-    let couleur = couleur_categorie(&voix.categorie);
+    let couleur = couleur_categorie(voix.categorie);
     let vif = ui
         .ctx()
         .animate_bool(reponse.id, reponse.hovered() || choisie);

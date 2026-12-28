@@ -13,7 +13,7 @@ use crate::{
         },
     },
     noeuds::{MAX_NOEUDS, Noeud, Recette},
-    voix::{MES_VOIX, Voix},
+    voix::{Categorie, Voix},
 };
 use eframe::egui::{Color32, RichText, ScrollArea, Sense, Ui, Vec2, vec2};
 use runavox_moteur::genres::{Genre, Reglage, Unite};
@@ -132,7 +132,7 @@ fn effet(ui: &mut Ui, contexte: &Contexte, i: usize, noeud: &mut Noeud) -> Optio
         icone: modele.icone,
         nom: modele.nom,
         description: modele.description,
-        couleur: teinte(modele),
+        couleur: teinte(modele.famille),
         rayon: 40.0,
     }
     .afficher(ui, contexte);
@@ -178,12 +178,12 @@ fn regler(ui: &mut Ui, noeud: &mut Noeud) {
 }
 
 fn fiche_voix(ui: &mut Ui, contexte: &mut Contexte, voix: &Voix, recette: &mut Recette) {
-    let mienne = voix.categorie == MES_VOIX;
+    let mienne = voix.categorie == Categorie::MesVoix;
     Portrait {
         icone: &voix.icone,
         nom: &voix.nom,
         description: &voix.description,
-        couleur: couleur_categorie(&voix.categorie),
+        couleur: couleur_categorie(voix.categorie),
         rayon: 48.0,
     }
     .afficher(ui, contexte);

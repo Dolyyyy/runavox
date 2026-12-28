@@ -1,5 +1,5 @@
 //! La palette du bas : les effets rangés par famille, à cliquer ou à glisser sur la toile.
-use super::{Glisse, Labo, TEINTES, teinte};
+use super::{Glisse, Labo, teinte};
 use crate::{
     interface::{
         Contexte,
@@ -8,7 +8,7 @@ use crate::{
         recherche::correspond,
         theme::{CARTE_CLAIRE, GRIS, PANNEAU, PARCHEMIN, TOILE, TRAIT, texte, titre, voile},
     },
-    noeuds::{FAMILLES, MODELES, Modele, Recette},
+    noeuds::{FAMILLES, Famille, MODELES, Modele, Recette},
 };
 use eframe::egui::{
     Align, Color32, CursorIcon, Id, Layout, Rect, RichText, ScrollArea, Sense, Stroke, StrokeKind,
@@ -71,7 +71,7 @@ impl Labo {
         ui: &mut Ui,
         contexte: &Contexte,
         cadre: Rect,
-        famille: usize,
+        famille: Famille,
         recette: &mut Recette,
     ) {
         // Ce qui est dessous ne doit pas recevoir les clics.
@@ -88,7 +88,7 @@ impl Labo {
         let (nom, couleur) = if cherche {
             ("Résultats", PARCHEMIN)
         } else {
-            (FAMILLES[famille].0, TEINTES[famille])
+            (famille.nom(), teinte(famille))
         };
         ui.horizontal(|ui| {
             ui.label(RichText::new(nom).font(titre(18.0)).color(couleur));
@@ -159,10 +159,11 @@ impl Labo {
     fn familles(&mut self, ui: &Ui, contexte: &Contexte, barre: Rect, recette: &mut Recette) {
         ui.interact(barre, Id::unique("familles"), Sense::click());
         encadrer(ui, barre, 27.0);
-        for (i, (nom, icone)) in FAMILLES.into_iter().enumerate() {
-            let ouverte = self.famille == Some(i);
-            if case(ui, contexte, barre, i, (nom, icone, TEINTES[i]), ouverte) {
-                self.famille = if ouverte { None } else { Some(i) };
+        for (i, famille) in FAMILLES.into_iter().enumerate() {
+            let ouverte = self.famille == Some(famille);
+            let dessin = (famille.nom(), famille.icone(), teinte(famille));
+            if case(ui, contexte, barre, i, dessin, ouverte) {
+                self.famille = if ouverte { None } else { Some(famille) };
                 self.recherche.clear();
             }
         }
@@ -185,7 +186,7 @@ fn encadrer(ui: &Ui, cadre: Rect, arrondi: f32) {
 
 fn peindre_effet(ui: &Ui, contexte: &Contexte, modele: &Modele, cadre: Rect, vif: f32) {
     let peintre = ui.painter();
-    let couleur = teinte(modele);
+    let couleur = teinte(modele.famille);
     let centre = pos2(cadre.center().x, cadre.top() + 35.0);
     let rayon = 29.0 + 2.0 * vif;
     peintre.circle_filled(centre, rayon, CARTE_CLAIRE);

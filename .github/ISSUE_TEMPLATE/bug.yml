@@ -1,0 +1,26 @@
+name: Signaler un problème
+description: Quelque chose ne marche pas
+labels: [bug]
+body:
+  - type: textarea
+    id: probleme
+    attributes:
+      label: Que se passe-t-il ?
+      description: Ce que tu as fait, ce que tu attendais, ce que tu as eu.
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Version de Runavox
+      description: Dans Réglages, « À propos ».
+    validations: { required: true }
+  - type: input
+    id: windows
+    attributes:
+      label: Windows, micro et casque
+      placeholder: Windows 11, HyperX SoloCast, casque USB
+  - type: textarea
+    id: diagnostic
+    attributes:
+      label: Diagnostic (facultatif)
+      description: Touche Windows + R, puis colle « %APPDATA%\Runavox » et joins diagnostic.txt s'il existe. Il contient le nom de tes appareils audio, rien d'autre.

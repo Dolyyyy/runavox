@@ -1,7 +1,11 @@
 //! Captures automatiques de chaque écran, pour vérifier l'interface sans Windows :
 //! `CAPTURE=dossier runavox` les écrit puis ferme l'appli.
 use super::{App, Page, fenetres::Fenetre, icones::png, recherche::Filtre};
-use crate::{coeur::Ordre, voix};
+use crate::{
+    coeur::Ordre,
+    noeuds::Famille,
+    voix::{self, Categorie},
+};
 use eframe::egui::{
     self, Event, Modifiers, PointerButton, Pos2, ScreenshotCallback, Vec2, ViewportCommand, pos2,
     vec2,
@@ -110,7 +114,7 @@ const ETAPES: &[Etape] = &[
         appli.labo.defiler_en_bas("demon");
     }),
     Etape::new("labo-palette", NORMALE, |appli| {
-        appli.labo.famille = Some(4);
+        appli.labo.famille = Some(Famille::Lieux);
         appli.labo.montrer(2);
     }),
     Etape::new("labo-palette-petite", PETITE, |_| {}),
@@ -121,7 +125,7 @@ const ETAPES: &[Etape] = &[
     Etape::new("reglages-grands", GRANDE, |_| {}),
     Etape::new("coller-un-code", NORMALE, |appli| {
         appli.contexte.page = Page::Voix;
-        appli.voix.filtre = Filtre::Categorie("Créatures");
+        appli.voix.filtre = Filtre::Categorie(Categorie::Creatures);
         let code = voix::vers_code(&appli.contexte.etat.livrees[12]);
         appli.contexte.fenetre = Some(Fenetre::Coller { code });
     }),

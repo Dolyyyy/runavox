@@ -12,7 +12,7 @@ use super::{
 use crate::{
     etat::Action,
     noeuds::Recette,
-    voix::{self, COMMUNAUTE, MES_VOIX, Voix},
+    voix::{self, Categorie, Voix},
 };
 use eframe::egui::{Color32, RichText, ScrollArea, Sense, Ui, vec2};
 use runavox_moteur::genres::{Reglage, Unite};
@@ -32,7 +32,7 @@ pub fn afficher(ui: &mut Ui, contexte: &mut Contexte) {
     let voix = contexte.etat.courante();
     ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
         ui.set_width(ui.available_width() - 6.0);
-        let couleur = couleur_categorie(&voix.categorie);
+        let couleur = couleur_categorie(voix.categorie);
         medaillon(ui, contexte, &voix, couleur);
         presenter(ui, &voix, couleur);
         ui.add_space(6.0);
@@ -68,7 +68,7 @@ fn presenter(ui: &mut Ui, voix: &Voix, couleur: Color32) {
     ui.vertical_centered(|ui| {
         ui.label(RichText::new(&voix.nom).font(titre(21.0)));
         ui.label(RichText::new(&voix.description).color(GRIS));
-        if voix.categorie == COMMUNAUTE && !voix.auteur.is_empty() {
+        if voix.categorie == Categorie::Communaute && !voix.auteur.is_empty() {
             let auteur = RichText::new(format!("par {}", voix.auteur));
             ui.label(auteur.font(gras(14.5)).color(couleur));
         }
@@ -102,7 +102,7 @@ fn boutons_rapides(ui: &mut Ui, recette: &mut Recette) {
 }
 
 fn actions(ui: &mut Ui, contexte: &mut Contexte, voix: &Voix) {
-    let mienne = voix.categorie == MES_VOIX;
+    let mienne = voix.categorie == Categorie::MesVoix;
     let retouchee = contexte.etat.r().reglees.contains_key(&voix.id);
     let icones = &contexte.icones;
     let bouton = |ui: &mut Ui, texte| Bouton::new(texte).afficher(ui, icones);

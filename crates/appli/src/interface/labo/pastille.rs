@@ -214,7 +214,7 @@ fn suivre(reglage: &Reglage, valeur: f32, souris: Vec2) -> f32 {
 
 fn peindre(contexte: &Contexte, scene: &Scene, centre: Pos2, noeud: &Noeud, aspect: &Aspect) {
     let peintre = &scene.peintre;
-    let couleur = teinte(noeud.modele);
+    let couleur = teinte(noeud.modele.famille);
     let Aspect {
         vif,
         opacite,
@@ -258,7 +258,7 @@ fn peindre(contexte: &Contexte, scene: &Scene, centre: Pos2, noeud: &Noeud, aspe
 fn peindre_cadran(scene: &Scene, centre: Pos2, noeud: &Noeud, aspect: &Aspect) {
     let peintre = &scene.peintre;
     let rayon = CADRAN * aspect.echelle;
-    let couleur = voile(teinte(noeud.modele), aspect.opacite);
+    let couleur = voile(teinte(noeud.modele.famille), aspect.opacite);
     let reglage = &noeud.modele.genre.reglages()[0];
     let position = reglage.position(noeud.valeurs[0]);
     arc(peintre, centre, rayon, 0.0, 1.0, Stroke::new(4.0, TRAIT));

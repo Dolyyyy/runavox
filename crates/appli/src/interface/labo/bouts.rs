@@ -42,7 +42,7 @@ pub fn afficher(ui: &Ui, contexte: &Contexte, scene: &Scene, voix: &Voix) {
     }
     .peindre(contexte, scene, GRIS);
     let (couleur, encre) = if scene.actif {
-        (couleur_categorie(&voix.categorie), PARCHEMIN)
+        (couleur_categorie(voix.categorie), PARCHEMIN)
     } else {
         (GRIS, GRIS)
     };

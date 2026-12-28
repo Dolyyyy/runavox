@@ -4,107 +4,16 @@
 //! réglage ou d'unité.
 use crate::unites::{Decibels, DemiTons, Hertz, Millisecondes, Part, Secondes};
 
+mod reglage;
+mod valeur;
+
+pub use reglage::{Reglage, Unite};
+pub use valeur::{Animal, FondSonore, Gamme, Moment, Nombre, Ton, Valeur};
+
 /// Nombre maximal de réglages d'un effet.
 pub const MAX_REGLAGES: usize = 6;
 /// Valeurs brutes d'un effet, dans l'ordre de [`Genre::reglages`].
 pub type Valeurs = [f32; MAX_REGLAGES];
-
-/// Ce qu'un réglage représente, pour l'afficher et le parcourir.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Unite {
-    Part,
-    DemiTons,
-    Hertz,
-    Millisecondes,
-    Decibels,
-    Secondes,
-    Nombre,
-    /// Un choix dans une liste ; la valeur est sa position.
-    Choix(&'static [&'static str]),
-}
-
-/// Description d'un réglage.
-#[derive(Debug)]
-pub struct Reglage {
-    /// Lettre utilisée dans les fichiers de voix et les codes de partage. Ne jamais la changer.
-    pub cle: &'static str,
-    pub nom: &'static str,
-    pub min: f32,
-    pub max: f32,
-    pub defaut: f32,
-    pub unite: Unite,
-    pub aide: &'static str,
-}
-
-/// Passage d'une valeur brute, déjà bornée, à son type.
-pub trait Valeur: Sized {
-    const UNITE: Unite;
-    fn depuis(brut: f32) -> Self;
-}
-
-macro_rules! valeurs_simples {
-    ($($t:ident)*) => {$(
-        impl Valeur for $t {
-            const UNITE: Unite = Unite::$t;
-            fn depuis(brut: f32) -> Self {
-                $t(brut)
-            }
-        }
-    )*};
-}
-valeurs_simples! { Part DemiTons Hertz Millisecondes Decibels Secondes }
-
-/// Un petit nombre entier.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Nombre(pub usize);
-
-impl Valeur for Nombre {
-    const UNITE: Unite = Unite::Nombre;
-    fn depuis(brut: f32) -> Self {
-        Self(brut.round().max(0.0) as usize)
-    }
-}
-
-macro_rules! choix {
-    ($($(#[$doc:meta])* $nom:ident { $($v:ident = $texte:literal),* $(,)? })*) => {$(
-        $(#[$doc])*
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-        pub enum $nom { $($v),* }
-
-        impl $nom {
-            pub const TOUS: &'static [Self] = &[$(Self::$v),*];
-            pub const NOMS: &'static [&'static str] = &[$($texte),*];
-        }
-
-        impl Valeur for $nom {
-            const UNITE: Unite = Unite::Choix(Self::NOMS);
-            fn depuis(brut: f32) -> Self {
-                Self::TOUS[(brut.max(0.0) as usize).min(Self::TOUS.len() - 1)]
-            }
-        }
-    )*};
-}
-
-choix! {
-    /// Animal enregistré. L'ordre et les noms sont écrits dans les voix : on ajoute à la fin.
-    Animal {
-        Troll = "Troll", Fauve = "Fauve", Loup = "Loup", Dragon = "Dragon", Bete = "Bête", Spectre = "Spectre",
-        Insecte = "Insecte", Vase = "Vase", Souffle = "Souffle", Gnome = "Gnome", Monstre = "Monstre",
-    }
-    /// Ambiance. Les sept premières sont calculées, les autres sont des boucles enregistrées.
-    FondSonore {
-        Vent = "Vent", Feu = "Feu", Averse = "Averse", Grotte = "Grotte", Magie = "Magie", Gresillement = "Grésillement",
-        OutreTombe = "Outre-tombe", Pluie = "Pluie", Chaudron = "Chaudron", Riviere = "Rivière", Souterrain = "Souterrain",
-        Inquietant = "Inquiétant", Spectres = "Spectres",
-    }
-    Gamme { Chromatique = "Toutes les notes", Majeure = "Majeure", Mineure = "Mineure", Pentatonique = "Cinq notes" }
-    Ton {
-        Do = "Do", DoDiese = "Do#", Re = "Ré", ReDiese = "Ré#", Mi = "Mi", Fa = "Fa", FaDiese = "Fa#", Sol = "Sol",
-        SolDiese = "Sol#", La = "La", LaDiese = "La#", Si = "Si",
-    }
-    /// Quand la bête se fait entendre.
-    Moment { ApresLesPhrases = "Après tes phrases", ToutLeTemps = "Tout le temps" }
-}
 
 macro_rules! genres {
     ($(
@@ -315,14 +224,57 @@ genres! {
 }
 
 impl Genre {
+    /// Nom de l'effet dans la documentation des voix.
+    #[must_use]
+    pub fn nom(self) -> &'static str {
+        match self {
+            Self::Hauteur => "Hauteur",
+            Self::Tremblement => "Tremblement",
+            Self::Rauque => "Rauque",
+            Self::Souffle => "Souffle",
+            Self::Note => "Une seule note",
+            Self::Chant => "Voix chantée",
+            Self::Double => "Double",
+            Self::Foule => "Foule",
+            Self::Bete => "Bête",
+            Self::Repos => "Bruits de bête quand tu te tais",
+            Self::Compresseur => "Voix de cinéma",
+            Self::Saturation => "Saturation",
+            Self::Metal => "Métal",
+            Self::Abime => "Son abîmé",
+            Self::Choeur => "Dédoublement",
+            Self::Tourbillon => "Tourbillon",
+            Self::Battement => "Battement",
+            Self::Egaliseur => "Égaliseur",
+            Self::Filtre => "Filtre",
+            Self::Resonance => "Résonance",
+            Self::Salle => "Salle",
+            Self::Echo => "Écho",
+            Self::Inverse => "Inverser",
+            Self::Miroitement => "Miroitement",
+            Self::Tuyau => "Tuyau",
+            Self::Fond => "Fond sonore",
+            Self::Volume => "Volume",
+        }
+    }
+
     /// Valeurs de départ.
     #[must_use]
     pub fn defauts(self) -> Valeurs {
-        let mut v = [0.0; MAX_REGLAGES];
-        for (v, r) in v.iter_mut().zip(self.reglages()) {
-            *v = r.defaut;
+        let mut valeurs = [0.0; MAX_REGLAGES];
+        for (valeur, reglage) in valeurs.iter_mut().zip(self.reglages()) {
+            *valeur = reglage.defaut;
         }
-        v
+        valeurs
+    }
+
+    /// Le réglage écrit avec cette clé, et sa place dans [`Valeurs`].
+    #[must_use]
+    pub fn reglage(self, cle: &str) -> Option<(usize, &'static Reglage)> {
+        self.reglages()
+            .iter()
+            .enumerate()
+            .find(|(_, reglage)| reglage.cle == cle)
     }
 
     /// Effets de gorge : ils se fondent en un seul calcul, pour ne pas ajouter de retard.
@@ -357,75 +309,6 @@ impl Genre {
                 | Self::Resonance
                 | Self::Tuyau
         )
-    }
-}
-
-impl Reglage {
-    fn logarithmique(&self) -> bool {
-        self.unite == Unite::Hertz && self.min > 0.0 && self.max / self.min > 8.0
-    }
-
-    /// Place d'une valeur sur le cadran, de 0 à 1.
-    #[must_use]
-    pub fn position(&self, valeur: f32) -> f32 {
-        let p = if self.logarithmique() {
-            (valeur / self.min).ln() / (self.max / self.min).ln()
-        } else {
-            (valeur - self.min) / (self.max - self.min)
-        };
-        p.clamp(0.0, 1.0)
-    }
-
-    /// Valeur pour une place sur le cadran.
-    #[must_use]
-    pub fn valeur(&self, position: f32) -> f32 {
-        let p = position.clamp(0.0, 1.0);
-        let v = if self.logarithmique() {
-            self.min * (self.max / self.min).powf(p)
-        } else {
-            self.min + p * (self.max - self.min)
-        };
-        if matches!(self.unite, Unite::Choix(_) | Unite::Nombre) {
-            v.round()
-        } else {
-            v
-        }
-    }
-
-    /// Texte affiché, avec son unité.
-    #[must_use]
-    pub fn ecrire(&self, v: f32) -> String {
-        let s = match self.unite {
-            Unite::Choix(noms) => return noms[(v.max(0.0) as usize).min(noms.len() - 1)].into(),
-            Unite::Part => format!("{:.0} %", v * 100.0),
-            Unite::DemiTons if v.abs() < 0.05 => "0".into(),
-            Unite::DemiTons => format!("{v:+.1} demi-tons"),
-            Unite::Hertz if v < 20.0 => format!("{v:.1} Hz"),
-            Unite::Hertz if v >= 1000.0 => format!("{:.1} kHz", v / 1000.0),
-            Unite::Hertz => format!("{v:.0} Hz"),
-            Unite::Millisecondes => format!("{v:.0} ms"),
-            Unite::Decibels => format!("{v:+.1} dB"),
-            Unite::Secondes => format!("{v:.1} s"),
-            Unite::Nombre => format!("{v:.0}"),
-        };
-        s.replace('.', ",")
-    }
-
-    /// Lit une valeur écrite, par son nom pour un choix, et la ramène dans ses bornes.
-    #[must_use]
-    pub fn lire(&self, texte: &str) -> Option<f32> {
-        if let Unite::Choix(noms) = self.unite
-            && let Some(i) = noms
-                .iter()
-                .position(|n| n.to_lowercase() == texte.to_lowercase())
-        {
-            return Some(i as f32);
-        }
-        texte
-            .parse::<f32>()
-            .ok()
-            .filter(|v| v.is_finite())
-            .map(|v| v.clamp(self.min, self.max))
     }
 }
 
@@ -469,29 +352,5 @@ mod tests {
             panic!()
         };
         assert_eq!((b.bete, b.hauteur), (Animal::Loup, DemiTons(-3.0)));
-    }
-
-    #[test]
-    fn le_cadran_fait_l_aller_retour() {
-        for g in Genre::TOUS {
-            for r in g.reglages() {
-                for v in [r.min, r.defaut, r.max] {
-                    assert!(
-                        (r.valeur(r.position(v)) - v).abs() < (r.max - r.min) * 1e-3,
-                        "{g:?} {} {v}",
-                        r.nom
-                    );
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn une_valeur_ecrite_est_toujours_bornee() {
-        let r = &Genre::Echo.reglages()[2];
-        assert_eq!(r.lire("99"), Some(r.max));
-        assert_eq!(r.lire("NaN"), None);
-        assert_eq!(r.lire("inf"), None);
-        assert_eq!(Genre::Bete.reglages()[1].lire("bête"), Some(4.0));
     }
 }

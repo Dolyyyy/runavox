@@ -8,7 +8,7 @@ use super::{
 use crate::{
     communaute,
     etat::Etat,
-    voix::{self, CATEGORIES, Voix},
+    voix::{self, Categorie, Voix},
 };
 use eframe::egui::{
     self, ComboBox, Frame, Id, Key, Margin, Modal, OpenUrl, RichText, Stroke, TextEdit, TextStyle,
@@ -30,7 +30,7 @@ pub enum Fenetre {
     Proposer {
         id: String,
         pseudo: String,
-        categorie: &'static str,
+        categorie: Categorie,
     },
 }
 
@@ -64,7 +64,7 @@ impl Fenetre {
         Self::Proposer {
             id: voix.id.clone(),
             pseudo: etat.r().pseudo.clone(),
-            categorie: CATEGORIES[1],
+            categorie: Categorie::Creatures,
         }
     }
 
@@ -194,7 +194,7 @@ fn proposer(
     icones: &Icones,
     id: &str,
     pseudo: &mut String,
-    categorie: &mut &'static str,
+    categorie: &mut Categorie,
 ) -> Suite {
     entete(ui, "Proposer à la communauté");
     let aide = "Une page GitHub s'ouvre, déjà remplie : vérifie, puis envoie. \
@@ -205,16 +205,16 @@ fn proposer(
     ui.label("Catégorie");
     ComboBox::from_id_salt("categorie")
         .width(200.0)
-        .selected_text(*categorie)
+        .selected_text(categorie.nom())
         .show_ui(ui, |ui| {
-            for nom in CATEGORIES {
-                ui.selectable_value(categorie, nom, nom);
+            for possible in Categorie::DES_FICHES {
+                ui.selectable_value(categorie, possible, possible.nom());
             }
         });
     let ouvrir = Bouton::new("Ouvrir GitHub").icone(icones::PARTAGER);
     let choix = choisir(ui, icones, ouvrir, "Annuler");
     if choix == Some(true)
-        && let Some(adresse) = adresse_de_proposition(etat, id, pseudo.trim(), categorie)
+        && let Some(adresse) = adresse_de_proposition(etat, id, pseudo.trim(), *categorie)
     {
         ui.ctx().open_url(OpenUrl::new_tab(adresse));
     }
@@ -222,7 +222,12 @@ fn proposer(
 }
 
 /// Retient le pseudo pour la prochaine fois, et prépare le ticket.
-fn adresse_de_proposition(etat: &Etat, id: &str, pseudo: &str, categorie: &str) -> Option<String> {
+fn adresse_de_proposition(
+    etat: &Etat,
+    id: &str,
+    pseudo: &str,
+    categorie: Categorie,
+) -> Option<String> {
     let voix = {
         let mut reglages = etat.r();
         reglages.pseudo = pseudo.into();
@@ -233,5 +238,5 @@ fn adresse_de_proposition(etat: &Etat, id: &str, pseudo: &str, categorie: &str) 
         auteur: pseudo.into(),
         ..voix?
     };
-    Some(communaute::proposer(&voix, categorie))
+    Some(communaute::proposer(&voix, categorie.nom()))
 }

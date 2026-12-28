@@ -20,18 +20,24 @@ use super::{
     theme::{BLEU, CUIVRE, OR, ROSE, TURQUOISE, VERT, VIOLET, couleur_categorie, texte, titre},
 };
 use crate::{
-    noeuds::{FAMILLES, MAX_NOEUDS, Modele, Noeud, Recette},
-    voix::{self, MES_VOIX, Voix},
+    noeuds::{Famille, MAX_NOEUDS, Modele, Noeud, Recette},
+    voix::{self, Categorie, Voix},
 };
 use eframe::egui::{Align, Color32, Key, Label, Layout, Rect, RichText, Sense, Ui, pos2};
 use historique::Historique;
 use mouvement::Mouvement;
 
-/// Une couleur par famille d'effets, dans l'ordre de `FAMILLES`.
-const TEINTES: [Color32; FAMILLES.len()] = [OR, ROSE, VERT, CUIVRE, BLEU, TURQUOISE, VIOLET];
-
-fn teinte(modele: &Modele) -> Color32 {
-    TEINTES[modele.famille]
+/// Une couleur par famille d'effets.
+fn teinte(famille: Famille) -> Color32 {
+    match famille {
+        Famille::Personnages => OR,
+        Famille::Gorge => ROSE,
+        Famille::Creatures => VERT,
+        Famille::Matiere => CUIVRE,
+        Famille::Lieux => BLEU,
+        Famille::Ambiances => TURQUOISE,
+        Famille::Tonalite => VIOLET,
+    }
 }
 
 /// Ce qu'on est en train de glisser sur la toile.
@@ -50,7 +56,7 @@ pub struct Labo {
     /// Endroit choisi avec un « + » pour le prochain effet.
     insertion: Option<usize>,
     /// Famille ouverte dans la palette.
-    pub(super) famille: Option<usize>,
+    pub(super) famille: Option<Famille>,
     recherche: String,
     glisse: Option<Glisse>,
     /// Le bouton qu'on tourne a été pris par le point de son cadran.
@@ -131,7 +137,7 @@ impl Labo {
     }
 
     fn entete(&mut self, ui: &mut Ui, contexte: &mut Contexte, voix: &Voix) {
-        let mienne = voix.categorie == MES_VOIX;
+        let mienne = voix.categorie == Categorie::MesVoix;
         let modifiee = contexte.etat.r().reglees.contains_key(&voix.id);
         let origine = match (mienne, modifiee) {
             (true, _) => "à toi",
@@ -147,7 +153,7 @@ impl Labo {
                 ui.add(Label::new(nom).truncate())
             });
             if place - nom.response.rect.width() > 140.0 {
-                let couleur = couleur_categorie(&voix.categorie);
+                let couleur = couleur_categorie(voix.categorie);
                 ui.label(RichText::new(origine).font(texte(15.0)).color(couleur));
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -253,7 +259,7 @@ impl Labo {
 }
 
 fn enregistrer_copie(contexte: &mut Contexte, voix: &Voix) {
-    let nom = if voix.categorie == MES_VOIX {
+    let nom = if voix.categorie == Categorie::MesVoix {
         voix.nom.clone()
     } else {
         format!("{} (à moi)", voix.nom)

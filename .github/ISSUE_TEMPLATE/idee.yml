@@ -1,0 +1,10 @@
+name: Proposer une idée
+description: Un effet, un bruitage, une fonction qui te manque
+labels: [idée]
+body:
+  - type: textarea
+    id: idee
+    attributes:
+      label: Ton idée
+      description: Raconte à quoi ça te servirait, pas seulement ce que ça ferait.
+    validations: { required: true }
