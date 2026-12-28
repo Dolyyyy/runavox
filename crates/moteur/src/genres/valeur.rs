@@ -68,6 +68,8 @@ choix! {
         Do = "Do", DoDiese = "Do#", Re = "Ré", ReDiese = "Ré#", Mi = "Mi", Fa = "Fa", FaDiese = "Fa#", Sol = "Sol",
         SolDiese = "Sol#", La = "La", LaDiese = "La#", Si = "Si",
     }
+    /// Force avec laquelle un filtre coupe : 24 ou 12 dB par octave.
+    Pente { Franche = "Franche", Douce = "Douce" }
     /// Quand la bête se fait entendre.
     Moment { ApresLesPhrases = "Après tes phrases", ToutLeTemps = "Tout le temps" }
 }

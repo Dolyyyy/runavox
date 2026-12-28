@@ -1,0 +1,14 @@
+{
+  "nom": "Dame du lac",
+  "categorie": "Esprits",
+  "description": "Un esprit murmure derrière tes mots",
+  "icone": "mermaid",
+  "auteur": "Runavox",
+  "volume": 6.5,
+  "effets": [
+    "inverse f=0.52",
+    "filtre h=20000 b=400 p=Douce",
+    "choeur f=0.35",
+    "cathedrale f=0.4 t=0.77 c=0.13 d=100 g=260"
+  ]
+}

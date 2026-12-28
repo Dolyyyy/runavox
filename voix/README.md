@@ -363,6 +363,7 @@ les deux bouts du bouton dans le Labo.
 | --- | --- | --- | --- |
 | `h` | Couper au-dessus. Voix étouffée | de 300 à 20000 Hz | `3500` |
 | `b` | Couper en dessous. Petit haut-parleur | de 20 à 2000 Hz | `300` |
+| `p` | Pente. Franche : on entend la coupure. Douce : la voix s'allège. | `Franche`, `Douce` | `Franche` |
 
 ### Résonance
 
@@ -398,6 +399,7 @@ les deux bouts du bouton dans le Labo.
 | `t` | Taille du lieu. Du placard à la cathédrale | de 0 à 1 | `0.5` |
 | `c` | Clarté. Tapis et tentures à gauche, pierre nue à droite | de 0 à 1 | `0.5` |
 | `d` | Distance des murs | de 0 à 120 millisecondes | `12` |
+| `g` | Couper les graves. La voix garde ses graves, le lieu n'en renvoie pas : c'est ce qui le rend net | de 20 à 600 Hz | `180` |
 
 ### Écho
 
@@ -423,9 +425,9 @@ les deux bouts du bouton dans le Labo.
 | Réglage | Ce qu'il change | Valeurs | Au départ |
 | --- | --- | --- | --- |
 | `f` | Force. Mélange avec ta voix à l'endroit | de 0 à 1 | `0.5` |
-| `d` | Longueur. Court : magie. Long : rêve. | de 60 à 700 millisecondes | `260` |
+| `d` | Longueur. Court : magie. Long : rêve. | de 200 à 1200 millisecondes | `560` |
 | `c` | Couleur. Sombre à gauche, cristallin à droite | de 0 à 1 | `0.5` |
-| `r` | Répétitions | de 0 à 0.8 | `0.2` |
+| `r` | Répétitions | de 0 à 0.8 | `0.28` |
 
 ### Miroitement
 

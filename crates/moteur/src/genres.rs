@@ -8,7 +8,7 @@ mod reglage;
 mod valeur;
 
 pub use reglage::{Reglage, Unite};
-pub use valeur::{Animal, FondSonore, Gamme, Moment, Nombre, Ton, Valeur};
+pub use valeur::{Animal, FondSonore, Gamme, Moment, Nombre, Pente, Ton, Valeur};
 
 /// Nombre maximal de réglages d'un effet.
 pub const MAX_REGLAGES: usize = 6;
@@ -174,6 +174,7 @@ genres! {
     Filtre {
         haut: Hertz = "h", "Couper au-dessus", 300.0..=20000.0, 3500.0, "Voix étouffée";
         bas: Hertz = "b", "Couper en dessous", 20.0..=2000.0, 300.0, "Petit haut-parleur";
+        pente: Pente = "p", "Pente", 0.0..=1.0, 0.0, "Franche : on entend la coupure. Douce : la voix s'allège.";
     }
     /// Une bosse étroite dans le spectre.
     Resonance {
@@ -186,6 +187,7 @@ genres! {
         taille: Part = "t", "Taille du lieu", 0.0..=1.0, 0.5, "Du placard à la cathédrale";
         clarte: Part = "c", "Clarté", 0.0..=1.0, 0.5, "Tapis et tentures à gauche, pierre nue à droite";
         distance: Millisecondes = "d", "Distance des murs", 0.0..=120.0, 12.0, "";
+        graves: Hertz = "g", "Couper les graves", 20.0..=600.0, 180.0, "La voix garde ses graves, le lieu n'en renvoie pas : c'est ce qui le rend net";
     }
     /// Répétitions.
     Echo {
@@ -196,9 +198,9 @@ genres! {
     /// De petits bouts de voix rejoués à l'envers.
     Inverse {
         force: Part = "f", "Force", 0.0..=1.0, 0.5, "Mélange avec ta voix à l'endroit";
-        duree: Millisecondes = "d", "Longueur", 60.0..=700.0, 260.0, "Court : magie. Long : rêve.";
+        duree: Millisecondes = "d", "Longueur", 200.0..=1200.0, 560.0, "Court : magie. Long : rêve.";
         couleur: Part = "c", "Couleur", 0.0..=1.0, 0.5, "Sombre à gauche, cristallin à droite";
-        repetitions: Part = "r", "Répétitions", 0.0..=0.8, 0.2, "";
+        repetitions: Part = "r", "Répétitions", 0.0..=0.8, 0.28, "";
     }
     /// Résonance dont chaque écho monte d'une octave.
     Miroitement {
