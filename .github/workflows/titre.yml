@@ -1,0 +1,22 @@
+name: Titre de la PR
+
+# Le titre décide du numéro de version et devient une ligne des nouveautés.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  titre:
+    name: Titre de la PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          TITRE: ${{ github.event.pull_request.title }}
+        run: bash .github/scripts/version.sh titre "$TITRE"
