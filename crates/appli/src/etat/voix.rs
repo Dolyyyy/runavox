@@ -99,12 +99,16 @@ impl Etat {
         {
             let mut reglages = self.r();
             let id = reglages.voix.clone();
-            let d_origine = |voix: &Voix| voix.id == id && voix.recette == recette;
+            let livree = self.livrees.iter().find(|voix| voix.id == id);
             if let Some(voix) = reglages.mes_voix.iter_mut().find(|voix| voix.id == id) {
                 voix.recette = recette.clone();
-            } else if self.livrees.iter().any(d_origine) {
+            } else if livree.is_some_and(|voix| voix.recette == recette) {
                 reglages.reglees.remove(&id);
+                reglages.d_origine.remove(&id);
             } else {
+                if let Some(voix) = livree {
+                    reglages.d_origine.insert(id.clone(), voix.recette.clone());
+                }
                 reglages.reglees.insert(id, recette.clone());
             }
         }
@@ -122,6 +126,7 @@ impl Etat {
             let mut reglages = self.r();
             let id = reglages.voix.clone();
             reglages.reglees.remove(&id);
+            reglages.d_origine.remove(&id);
         }
         self.rebrancher();
         self.sauver();

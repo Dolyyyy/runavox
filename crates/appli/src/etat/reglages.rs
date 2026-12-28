@@ -55,6 +55,8 @@ pub struct Reglages {
     pub mes_voix: Vec<Voix>,
     /// Voix livrées ou de la communauté modifiées par la personne.
     pub reglees: HashMap<String, Recette>,
+    /// La voix livrée telle qu'elle était quand la personne l'a modifiée.
+    pub d_origine: HashMap<String, Recette>,
     /// Retouches des versions 0.1 et 0.2 : gardées une seule fois, comme voix à part.
     #[serde(skip_serializing)]
     pub retouches: HashMap<String, Params>,
@@ -94,6 +96,7 @@ impl Default for Reglages {
             porte_db: -50.0,
             mes_voix: vec![],
             reglees: HashMap::new(),
+            d_origine: HashMap::new(),
             retouches: HashMap::new(),
             ma_note: 0.0,
             favoris: vec![],
@@ -129,6 +132,7 @@ impl Reglages {
             let _ = std::fs::copy(dossier.reglages(), dossier.reglages_abimes());
         }
         reglages.reprendre_retouches(livrees);
+        reglages.ranger_reglees(livrees);
         reglages.borner();
         (reglages, abimes)
     }
@@ -166,6 +170,26 @@ impl Reglages {
                 recette: Recette::ancienne(&anciens),
                 ..voix.clone()
             }));
+        }
+    }
+
+    /// Une voix refaite par une mise à jour doit s'entendre : l'ancienne version modifiée par la
+    /// personne ne la cache plus, elle devient une voix à part.
+    fn ranger_reglees(&mut self, livrees: &[Voix]) {
+        for voix in livrees {
+            let origine = self.d_origine.get(&voix.id);
+            if origine == Some(&voix.recette) {
+                continue;
+            }
+            self.d_origine.remove(&voix.id);
+            if let Some(recette) = self.reglees.remove(&voix.id) {
+                self.mes_voix.push(voix::nettoyer(Voix {
+                    id: nouvel_id("v"),
+                    nom: format!("{} (mon réglage)", voix.nom),
+                    recette,
+                    ..voix.clone()
+                }));
+            }
         }
     }
 }

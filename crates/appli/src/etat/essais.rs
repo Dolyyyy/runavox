@@ -268,6 +268,51 @@ fn retablir_rend_la_voix_livree() {
 }
 
 #[test]
+fn un_reglage_survit_a_un_redemarrage_sans_mise_a_jour() {
+    let provisoire = DossierProvisoire::new("reglage-garde");
+    let dossier = provisoire.donnees();
+    let etat = Etat::nouveau(dossier.clone());
+    let ids: Vec<String> = etat.livrees.iter().map(|voix| voix.id.clone()).collect();
+    for id in &ids {
+        etat.choisir(id);
+        let mut changee = etat.courante().recette;
+        changee.gain += 1.0;
+        etat.retoucher(changee);
+    }
+    etat.ecrire();
+    let apres = Etat::nouveau(dossier);
+    assert_eq!(apres.r().reglees.len(), ids.len());
+    assert!(apres.r().mes_voix.is_empty());
+}
+
+#[test]
+fn une_voix_refaite_s_entend_meme_si_on_avait_modifie_l_ancienne() {
+    let provisoire = DossierProvisoire::new("voix-refaite");
+    let dossier = provisoire.donnees();
+    // « fauve » vient d'une version qui ne notait pas l'original, « demon » d'un original dépassé.
+    let anciens = r#"{ "voix": "fauve",
+        "reglees": { "fauve": { "n": [{ "m": "gnome" }] }, "demon": { "n": [{ "m": "ogre" }] } },
+        "d_origine": { "demon": { "n": [{ "m": "geant" }] } } }"#;
+    std::fs::write(dossier.reglages(), anciens).unwrap();
+    let etat = Etat::nouveau(dossier.clone());
+    let livree = etat.livrees.iter().find(|voix| voix.id == "fauve").unwrap();
+    assert_eq!(etat.courante().recette, livree.recette);
+    let noms = |etat: &Etat| {
+        let reglages = etat.r();
+        let mut noms: Vec<_> = reglages.mes_voix.iter().map(|v| v.nom.clone()).collect();
+        noms.sort();
+        noms
+    };
+    assert_eq!(
+        noms(&etat),
+        ["Démon (mon réglage)", "Homme-fauve (mon réglage)"]
+    );
+    // Le rangement n'a lieu qu'une fois.
+    etat.ecrire();
+    assert_eq!(noms(&Etat::nouveau(dossier)).len(), 2);
+}
+
+#[test]
 fn la_voix_au_hasard_change_toujours() {
     let banc = Banc::new("hasard");
     for _ in 0..20 {
