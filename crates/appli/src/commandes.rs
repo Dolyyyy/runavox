@@ -177,7 +177,7 @@ mod tests {
     #[test]
     fn un_argument_inconnu_laisse_l_appli_s_ouvrir() {
         assert!(!lancer(&[]));
-        assert!(!lancer(&["--apres-maj".into()]));
+        assert!(!lancer(&[maj::APRES_MAJ.into()]));
         assert!(!lancer(&["--icone".into()]), "sans fichier");
     }
 

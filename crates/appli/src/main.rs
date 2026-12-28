@@ -24,7 +24,7 @@ fn main() -> eframe::Result {
     if commandes::lancer(&arguments) {
         return Ok(());
     }
-    let apres_maj = arguments.iter().any(|argument| argument == "--apres-maj");
+    let apres_maj = arguments.iter().any(|argument| argument == maj::APRES_MAJ);
     let etat = Etat::demarrer(Dossier::personnel(), apres_maj);
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()

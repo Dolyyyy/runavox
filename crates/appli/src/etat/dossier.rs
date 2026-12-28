@@ -38,6 +38,10 @@ impl Dossier {
     pub fn communaute(&self) -> PathBuf {
         self.fichier("communaute.json")
     }
+    /// Dernière version que l'appli a installée toute seule.
+    pub fn version_installee(&self) -> PathBuf {
+        self.fichier("derniere-maj.txt")
+    }
     pub fn son(&self, fichier: &str) -> PathBuf {
         self.0.join("sons").join(fichier)
     }
