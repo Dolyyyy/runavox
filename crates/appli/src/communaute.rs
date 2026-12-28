@@ -70,7 +70,7 @@ mod tests {
     use crate::essais::{DossierProvisoire, FausseSource};
 
     fn catalogue() -> Vec<u8> {
-        let mut fiche = voix::Fiche::de(&voix::livrees()[0], "Créatures");
+        let mut fiche = voix::Fiche::de(&voix::livrees()[0], voix::Categorie::Creatures);
         fiche.id = "essai".into();
         serde_json::to_vec(&[fiche]).unwrap()
     }

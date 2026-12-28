@@ -332,7 +332,7 @@ fn en_ecrivant_dans_un_champ_les_raccourcis_se_taisent() {
 fn le_catalogue_inaccessible_laisse_les_voix_de_la_communaute() {
     let banc = Banc::new("communaute");
     let etat = &banc.etat;
-    let mut fiche = catalogue::Fiche::de(&etat.livrees[0], "Créatures");
+    let mut fiche = catalogue::Fiche::de(&etat.livrees[0], catalogue::Categorie::Creatures);
     fiche.id = "ogre-de-bob".into();
     let json = serde_json::to_vec(&[fiche]).unwrap();
     assert!(etat.actualiser_communaute(&FausseSource::avec("catalogue.json", &json)));
