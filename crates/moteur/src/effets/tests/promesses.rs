@@ -266,3 +266,15 @@ fn le_compresseur_ne_remonte_pas_les_sifflantes() {
     let (voyelle, sifflante) = (faible(500.0), faible(7000.0));
     assert!(sifflante < voyelle - 3.0, "{voyelle} {sifflante}");
 }
+
+#[test]
+fn le_compresseur_ne_remonte_pas_la_piece() {
+    // Le bruit d'une chambre, 40 dB sous la voix, ne doit pas monter quand la voix devient dense.
+    let mut piece = note(300.0, 1.5);
+    piece.iter_mut().for_each(|x| *x *= 0.01);
+    for force in ["0.4", "0.6", "0.9"] {
+        let apres = passer(&format!("cinema f={force} c=0"), &piece);
+        let montee = volume(&apres[echantillons(1.0)..]) - volume(&piece);
+        assert!(montee < 0.5, "{force} : {montee}");
+    }
+}

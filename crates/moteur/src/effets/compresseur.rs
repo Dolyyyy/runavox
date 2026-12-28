@@ -9,8 +9,13 @@ use crate::{
     unites::{Decibels, Hertz},
 };
 
-/// Loin sous le seuil, c'est du bruit de fond : on arrête de le remonter.
-const SOUS_LE_SEUIL: f32 = 22.0;
+/// En dessous, en décibels, ce n'est plus la voix mais la pièce : on arrête de la remonter.
+/// Sinon la chambre du joueur s'entend entre les mots, et toutes les voix ont l'air d'un couloir.
+const PIECE: f32 = -38.0;
+/// Il faut descendre encore d'autant pour ne plus la remonter du tout.
+const VERS_LA_PIECE: f32 = 12.0;
+/// Une fois la pièce revenue à son volume de départ, on la baisse encore un peu.
+const PIECE_BAISSEE: f32 = 4.0;
 /// Les « s » et les « ch » ne montrent pas leur force au volume, mais l'oreille les entend très bien :
 /// ils comptent double, sinon le compresseur les remonte avec les murmures et ils percent.
 const SIFFLANTES: Hertz = Hertz(4500.0);
@@ -45,7 +50,8 @@ impl Courbe {
 
     fn gain(&self, volume: f32) -> Decibels {
         let dessus = (volume - self.seuil).max(0.0) * self.reduction;
-        let fond = ((self.seuil - SOUS_LE_SEUIL - volume).max(0.0) * 0.8).min(self.rattrapage);
+        let part = ((PIECE - volume) / VERS_LA_PIECE).clamp(0.0, 1.0);
+        let fond = part * (self.rattrapage + PIECE_BAISSEE);
         Decibels(-dessus + self.rattrapage - fond)
     }
 }
