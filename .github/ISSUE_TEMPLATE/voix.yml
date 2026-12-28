@@ -1,0 +1,43 @@
+name: Proposer une voix
+description: Donne ta voix à tout le monde. Le plus simple est le bouton « Proposer à tous » de Runavox, qui remplit tout.
+title: "Voix : "
+labels: [voix]
+body:
+  - type: input
+    id: nom
+    attributes:
+      label: Nom de la voix
+      description: 32 caractères au plus.
+      placeholder: Ogre des caves
+    validations: { required: true }
+  - type: dropdown
+    id: categorie
+    attributes:
+      label: Catégorie
+      options: [Sorciers, Créatures, Esprits, Narration, Objets enchantés, Classiques]
+    validations: { required: true }
+  - type: input
+    id: description
+    attributes:
+      label: Description
+      description: Une petite phrase, 90 caractères au plus.
+      placeholder: Il a faim et il parle la bouche pleine
+    validations: { required: true }
+  - type: input
+    id: pseudo
+    attributes:
+      label: Ton pseudo
+      description: Affiché sous la voix. Vide, ce sera ton nom GitHub.
+  - type: textarea
+    id: code
+    attributes:
+      label: Code de la voix
+      description: Dans Runavox, « Copier le code ». Il commence par RVX2-.
+      render: text
+    validations: { required: true }
+  - type: checkboxes
+    attributes:
+      label: Accord
+      options:
+        - label: C'est ma création, et elle peut être utilisée et modifiée par tout le monde (GPL-3.0).
+          required: true

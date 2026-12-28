@@ -1,0 +1,78 @@
+name: Voix acceptée
+
+# Quand un mainteneur pose l'étiquette « acceptée » sur une proposition, la voix rejoint
+# communaute/ puis le catalogue. Le texte du ticket ne passe que par des variables
+# d'environnement : il n'est jamais mêlé aux commandes.
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: voix
+  cancel-in-progress: false
+
+jobs:
+  ajouter:
+    name: Ajoute la voix
+    if: github.event.label.name == 'acceptée' && github.event.issue.state == 'open'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Installe Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: outils
+      - run: cargo build --release --locked -p runavox-outils
+      - name: Range la voix
+        id: voix
+        env:
+          TICKET: ${{ github.event.issue.body }}
+          COMPTE: ${{ github.event.issue.user.login }}
+        run: |
+          if nom=$(target/release/runavox-outils --recevoir communaute 2> erreur.txt); then
+            [[ $nom =~ ^[a-z0-9-]+$ ]] || { echo "nom de fichier inattendu" >&2; exit 1; }
+            echo "nom=$nom" >> "$GITHUB_OUTPUT"
+          else
+            cat erreur.txt >&2
+          fi
+      - name: Enregistre la voix
+        if: steps.voix.outputs.nom != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOM: ${{ steps.voix.outputs.nom }}
+          NUMERO: ${{ github.event.issue.number }}
+        run: |
+          target/release/runavox-outils --verifier
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "communaute/$NOM.json"
+          git commit -m "chore(communaute): ajoute la voix $NOM (#$NUMERO)"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          gh issue close "$NUMERO" --reason completed \
+            --comment "Merci ! Ta voix arrive chez tout le monde dans l'heure, dans la catégorie Communauté."
+      - name: Prévient si la voix est illisible
+        if: steps.voix.outputs.nom == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMERO: ${{ github.event.issue.number }}
+        run: |
+          gh issue edit "$NUMERO" --remove-label acceptée
+          gh issue comment "$NUMERO" --body "Je n'arrive pas à lire le code de cette voix. Dans Runavox, refais « Copier le code » et colle-le en entier dans la case du ticket."
+          exit 1
+
+  catalogue:
+    needs: ajouter
+    permissions:
+      contents: write
+    uses: ./.github/workflows/catalogue.yml

@@ -1,0 +1,104 @@
+name: Contrôles
+
+on:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: Numéro à mettre dans l'exe, vide pour une compilation d'essai
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: controles-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  controles:
+    name: Style, tests et voix
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Installe Rust
+        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Mise en forme
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Tests
+        run: cargo test --workspace --locked
+      - name: Voix livrées et voix de la communauté
+        run: cargo run --locked -p runavox-outils -- --verifier
+      - name: Calcul des versions
+        run: bash .github/scripts/essai-version.sh
+
+  windows:
+    name: Exe Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Installe Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Pose le numéro de version
+        if: inputs.version != ''
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          bash .github/scripts/version.sh poser "$VERSION"
+          cargo update --workspace
+      - name: Icône et fiche de l'exe
+        shell: pwsh
+        run: |
+          $rc = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\rc.exe' | Sort-Object FullName | Select-Object -Last 1
+          Push-Location assets
+          & $rc.FullName /nologo /fo app.res app.rc
+          if ($LASTEXITCODE -ne 0) { throw 'rc.exe a échoué' }
+          Pop-Location
+      - name: Compile
+        run: cargo build --release --locked -p runavox
+      - name: Essaie l'exe
+        shell: pwsh
+        env:
+          RUNAVOX_DONNEES: ${{ runner.temp }}\donnees
+        run: |
+          foreach ($commande in '--deballage', '--diagnostic') {
+            $p = Start-Process target\release\runavox.exe -ArgumentList $commande -PassThru
+            if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "$commande ne se termine pas" }
+            if ($p.ExitCode -ne 0) { throw "$commande a rendu $($p.ExitCode)" }
+          }
+          Get-Content "$env:RUNAVOX_DONNEES\deballage.txt", "$env:RUNAVOX_DONNEES\diagnostic.txt"
+          if (-not (Select-String -Quiet 'Ok\(' "$env:RUNAVOX_DONNEES\deballage.txt")) { throw 'le paquet VB-CABLE ne se déballe pas' }
+      - name: Prépare les fichiers
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          mkdir sortie
+          cp target/release/runavox.exe sortie/Runavox.exe
+          printf '{"version":"%s","sha256":"%s","taille":%s}\n' "${VERSION:-0.0.0}" \
+            "$(sha256sum sortie/Runavox.exe | cut -d' ' -f1)" "$(stat -c %s sortie/Runavox.exe)" > sortie/version.json
+          cat sortie/version.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: runavox-windows
+          path: sortie/
+          if-no-files-found: error
+          retention-days: 14
