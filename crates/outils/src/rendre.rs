@@ -55,8 +55,9 @@ fn rendre_voix(extrait: &[f32], voix: &[Voix], sortie: &Path) -> Resultat {
         mesures::volume(extrait).0
     );
     for v in voix {
-        let (son, charge) =
-            mesures::passer(extrait, &v.recette).map_err(|e| format!("{} : {e}", v.id))?;
+        let (mut son, charge) =
+            mesures::passer(extrait, hauteur, &v.recette).map_err(|e| format!("{} : {e}", v.id))?;
+        mesures::limiter(&mut son);
         println!(
             "{:<18}{:>8.0}{:>8.0}{:>8.1}{:>8.2}{:>8.2}",
             v.id,

@@ -1,9 +1,9 @@
 //! Faire passer un son dans une voix, et mesurer ce qui en sort.
 use crate::{Resultat, dossier};
 use runavox_moteur::{
-    effets::Chaine,
+    effets::{Chaine, Limiteur},
     noeuds::Recette,
-    psola::{Gorge, Psola},
+    psola::{self, Gorge, Psola},
     sons,
     unites::{Decibels, FREQUENCE, Hertz, Secondes},
 };
@@ -75,8 +75,11 @@ pub fn hauteur(son: &[f32]) -> Hertz {
 
 /// Le son transformé, et la part du temps réel que cela a pris, en pour cent.
 ///
+/// `habituelle` est la hauteur de la personne qui parle : l'appli finit par la connaître, et la
+/// fixer rend le résultat indépendant des voix passées avant.
 /// Un seul `NaN` rend l'appli muette : c'est une erreur, pas une mesure.
-pub fn passer(son: &[f32], recette: &Recette) -> Resultat<(Vec<f32>, f32)> {
+pub fn passer(son: &[f32], habituelle: Hertz, recette: &Recette) -> Resultat<(Vec<f32>, f32)> {
+    psola::fixer_habitude(habituelle.0);
     let mut chaine = Chaine::new(recette);
     let mut transforme = son.to_vec();
     let debut = Instant::now();
@@ -88,6 +91,14 @@ pub fn passer(son: &[f32], recette: &Recette) -> Resultat<(Vec<f32>, f32)> {
         Ok((transforme, charge))
     } else {
         Err("la sortie contient des valeurs infinies".into())
+    }
+}
+
+/// Ce que le jeu entend : l'appli finit toujours par ce limiteur.
+pub fn limiter(son: &mut [f32]) {
+    let mut limiteur = Limiteur::new();
+    for x in son {
+        *x = limiteur.tic(*x);
     }
 }
 

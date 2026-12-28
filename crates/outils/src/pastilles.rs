@@ -3,27 +3,28 @@ use crate::{Resultat, mesures};
 use runavox_moteur::{
     genres::Reglage,
     noeuds::{MODELES, Modele, Noeud, Recette},
-    unites::Secondes,
+    unites::{Hertz, Secondes},
 };
 use std::path::Path;
 
 pub fn lancer(extrait: &Path) -> Resultat {
     let extrait = mesures::lire(extrait)?;
+    let hauteur = mesures::hauteur(&extrait);
     let court = |secondes: Secondes| {
         let longueur = secondes.echantillons() as usize;
         &extrait[..extrait.len().min(longueur)]
     };
     for modele in MODELES.iter() {
-        essayer(modele, court(Secondes(3.0)), court(Secondes(1.0)))
+        essayer(modele, hauteur, court(Secondes(3.0)), court(Secondes(1.0)))
             .map_err(|erreur| format!("{} : {erreur}", modele.id))?;
     }
     Ok(())
 }
 
-fn essayer(modele: &'static Modele, extrait: &[f32], bref: &[f32]) -> Resultat {
+fn essayer(modele: &'static Modele, hauteur: Hertz, extrait: &[f32], bref: &[f32]) -> Resultat {
     let passer = |noeud: Noeud, son: &[f32]| {
         let noeuds = vec![noeud];
-        mesures::passer(son, &Recette { noeuds, gain: 0.0 })
+        mesures::passer(son, hauteur, &Recette { noeuds, gain: 0.0 })
     };
     let (son, charge) = passer(Noeud::de(modele), extrait)?;
     let au_bout = |bout: fn(&Reglage) -> f32| {
