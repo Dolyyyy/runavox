@@ -99,7 +99,7 @@ fn resumer(audio: &EtatAudio) -> (Color32, &str, &str) {
         let suite = "Le jeu ne t'entend pas encore transformé.";
         (OR, "Micro virtuel absent", suite)
     } else {
-        let suite = "Dans le jeu, choisis le micro « CABLE Output ».";
+        let suite = "Dans le jeu, choisis le micro «\u{a0}CABLE Output\u{a0}».";
         (VERT, "Prêt", suite)
     }
 }

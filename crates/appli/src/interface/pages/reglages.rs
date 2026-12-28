@@ -84,7 +84,7 @@ fn appareils(ui: &mut Ui, contexte: &Contexte, reglages: &mut Reglages) -> bool 
         .filter(|appareil| audio::est_cable(&appareil.nom))
         .cloned()
         .collect();
-    let aide_cable = "Ce que le jeu entend. Dans le jeu et sur Discord, choisis « CABLE Output » \
+    let aide_cable = "Ce que le jeu entend. Dans le jeu et sur Discord, choisis «\u{a0}CABLE Output\u{a0}» \
                       comme micro.";
     let cable_auto = if cables.is_empty() {
         "Pas installé"

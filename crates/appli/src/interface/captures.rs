@@ -3,8 +3,9 @@
 use super::{App, Page, fenetres::Fenetre, icones::png, recherche::Filtre};
 use crate::{
     coeur::Ordre,
+    maj,
     noeuds::Famille,
-    voix::{self, Categorie},
+    voix::{self, Categorie, Voix},
 };
 use eframe::egui::{
     self, Event, Modifiers, PointerButton, Pos2, ScreenshotCallback, Vec2, ViewportCommand, pos2,
@@ -14,6 +15,8 @@ use std::path::PathBuf;
 
 /// Images laissées à un écran pour se poser avant la photo, puis à la photo pour s'écrire.
 const POSE: usize = 35;
+/// Le temps d'enregistrer une vraie phrase.
+const PHRASE: usize = 200;
 const ECRITURE: usize = 10;
 /// Image où la souris simulée appuie, une fois la fenêtre à sa taille.
 const CLIC: usize = 15;
@@ -26,6 +29,8 @@ struct Etape {
     /// Où est la souris, et si elle clique.
     souris: Option<Pos2>,
     clic: bool,
+    /// Images avant la photo.
+    pose: usize,
     preparer: fn(&mut App),
 }
 
@@ -36,12 +41,18 @@ impl Etape {
             taille,
             souris: None,
             clic: false,
+            pose: POSE,
             preparer,
         }
     }
 
     const fn survol(mut self, x: f32, y: f32) -> Self {
         self.souris = Some(pos2(x, y));
+        self
+    }
+
+    const fn pose(mut self, images: usize) -> Self {
+        self.pose = images;
         self
     }
 
@@ -56,6 +67,8 @@ impl Etape {
 enum Taille {
     Minimale,
     Normale,
+    /// Pour les images du README.
+    Vitrine,
     PleinEcran,
 }
 
@@ -64,6 +77,7 @@ impl Taille {
         match self {
             Self::Minimale => vec2(980.0, 600.0),
             Self::Normale => vec2(1220.0, 780.0),
+            Self::Vitrine => vec2(1440.0, 900.0),
             Self::PleinEcran => vec2(1920.0, 1010.0),
         }
     }
@@ -71,6 +85,7 @@ impl Taille {
 
 const PETITE: Taille = Taille::Minimale;
 const NORMALE: Taille = Taille::Normale;
+const VITRINE: Taille = Taille::Vitrine;
 const GRANDE: Taille = Taille::PleinEcran;
 
 const ETAPES: &[Etape] = &[
@@ -79,7 +94,7 @@ const ETAPES: &[Etape] = &[
     }),
     Etape::new("voix-premiere-fois-petite", PETITE, |_| {}),
     Etape::new("phrase-enregistrement-petite", PETITE, |_| {}).clic(700.0, 566.0),
-    Etape::new("phrase-enregistrement", NORMALE, |_| {}),
+    Etape::new("phrase-enregistrement", NORMALE, |_| {}).pose(PHRASE),
     Etape::new("phrase-lecture", NORMALE, |appli| {
         appli.contexte.etat.r().phrase_boucle = true;
         appli.contexte.etat.ordre(Ordre::FinEnregistrer);
@@ -111,11 +126,13 @@ const ETAPES: &[Etape] = &[
     }),
     Etape::new("labo-long-petit", PETITE, |appli| {
         appli.contexte.etat.choisir("demon");
+    }),
+    Etape::new("labo-long-petit-bas", PETITE, |appli| {
         appli.labo.defiler_en_bas("demon");
     }),
     Etape::new("labo-palette", NORMALE, |appli| {
         appli.labo.famille = Some(Famille::Lieux);
-        appli.labo.montrer(2);
+        appli.labo.montrer("demon", 2);
     }),
     Etape::new("labo-palette-petite", PETITE, |_| {}),
     Etape::new("labo-grand", GRANDE, |appli| appli.labo.famille = None),
@@ -123,13 +140,106 @@ const ETAPES: &[Etape] = &[
         appli.contexte.page = Page::Reglages;
     }),
     Etape::new("reglages-grands", GRANDE, |_| {}),
-    Etape::new("coller-un-code", NORMALE, |appli| {
+    Etape::new("maj-proposee", NORMALE, |appli| {
         appli.contexte.page = Page::Voix;
+        annoncer(
+            appli,
+            maj::Etape::Disponible(maj::Annonce {
+                version: "1.4.0".into(),
+                sha256: String::new(),
+                taille: 0,
+            }),
+        );
+    }),
+    Etape::new("maj-proposee-petite", PETITE, |_| {}),
+    Etape::new("maj-telechargement-petite", PETITE, |appli| {
+        annoncer(appli, maj::Etape::Telecharge("1.4.0".into(), 62));
+    }),
+    Etape::new("maj-telechargement", NORMALE, |_| {}),
+    Etape::new("maj-echec", NORMALE, |appli| {
+        let raison = "téléchargement incomplet";
+        annoncer(appli, maj::Etape::Echec(raison.into()));
+    }),
+    Etape::new("maj-echec-petite", PETITE, |_| {}),
+    Etape::new("favoris-vides-petite", PETITE, |appli| {
+        annoncer(appli, maj::Etape::Rien);
+        appli.voix.filtre = Filtre::Favoris;
+    }),
+    Etape::new("communaute-vide", NORMALE, |appli| {
+        appli.voix.filtre = Filtre::Categorie(Categorie::Communaute);
+    }),
+    Etape::new("mes-voix-vides", NORMALE, |appli| {
+        appli.voix.filtre = Filtre::Categorie(Categorie::MesVoix);
+    }),
+    Etape::new("communaute", NORMALE, |appli| {
+        appli.voix.filtre = Filtre::Categorie(Categorie::Communaute);
+        let recues = communaute_d_essai(&appli.contexte.etat.livrees);
+        let choisie = recues[1].id.clone();
+        if let Ok(mut voix) = appli.contexte.etat.communaute.lock() {
+            *voix = recues;
+        }
+        appli.contexte.etat.essayer(&choisie);
+    }),
+    Etape::new("communaute-petite", PETITE, |_| {}),
+    Etape::new("communaute-grande", GRANDE, |_| {}),
+    Etape::new("proposer-a-tous", NORMALE, |appli| {
+        let etat = &appli.contexte.etat;
+        etat.ajouter_voix(Voix {
+            nom: "Ogre des caves".into(),
+            description: "Il a faim et il parle la bouche pleine".into(),
+            ..etat.livrees[12].clone()
+        });
+        let voix = etat.courante();
+        appli.voix.filtre = Filtre::Categorie(Categorie::MesVoix);
+        appli.contexte.fenetre = Some(Fenetre::proposer(etat, &voix));
+    }),
+    Etape::new("mes-voix", NORMALE, |appli| appli.contexte.fenetre = None),
+    Etape::new("coller-un-code", NORMALE, |appli| {
         appli.voix.filtre = Filtre::Categorie(Categorie::Creatures);
         let code = voix::vers_code(&appli.contexte.etat.livrees[12]);
         appli.contexte.fenetre = Some(Fenetre::Coller { code });
     }),
+    Etape::new("vitrine-voix", VITRINE, |appli| {
+        appli.contexte.fenetre = None;
+        appli.voix.filtre = Filtre::Toutes;
+        appli.contexte.etat.r().mes_voix.clear();
+        appli.contexte.etat.essayer("demon");
+        if let Ok(mut audio) = appli.contexte.etat.audio.lock() {
+            audio.cable = true;
+        }
+        if let Ok(mut communaute) = appli.contexte.etat.communaute.lock() {
+            communaute.clear();
+        }
+    }),
+    Etape::new("vitrine-labo", VITRINE, |appli| {
+        appli.contexte.page = Page::Labo;
+        appli.contexte.etat.essayer("centaure");
+        appli.labo.montrer("centaure", 0);
+        appli.labo.famille = Some(Famille::Creatures);
+    }),
 ];
+
+fn annoncer(appli: &App, etape: maj::Etape) {
+    if let Ok(mut maj) = appli.contexte.etat.maj.lock() {
+        *maj = etape;
+    }
+}
+
+/// Quelques voix comme en enverraient les joueurs.
+fn communaute_d_essai(livrees: &[Voix]) -> Vec<Voix> {
+    let auteurs = ["Aldous", "Mirabelle", "Un pseudo vraiment très long", "Pim"];
+    livrees
+        .iter()
+        .step_by(9)
+        .zip(auteurs)
+        .map(|(voix, auteur)| Voix {
+            id: format!("c-{}", voix.id),
+            categorie: Categorie::Communaute,
+            auteur: auteur.into(),
+            ..voix.clone()
+        })
+        .collect()
+}
 
 pub struct Captures {
     dossier: PathBuf,
@@ -194,11 +304,11 @@ impl Captures {
             ctx.send_viewport_cmd(ViewportCommand::InnerSize(etape.taille.pixels()));
             return Some(etape);
         }
-        if self.image == POSE {
-            let nom = ETAPES[self.etape].nom;
+        let Etape { nom, pose, .. } = ETAPES[self.etape];
+        if self.image == pose {
             photographier(ctx, self.dossier.join(nom).with_extension("png"));
         }
-        if self.image == POSE + ECRITURE {
+        if self.image == pose + ECRITURE {
             self.image = 0;
             self.clic = Clic::Attendu;
             self.etape += 1;

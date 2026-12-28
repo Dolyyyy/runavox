@@ -193,7 +193,7 @@ fn fiche_voix(ui: &mut Ui, contexte: &mut Contexte, voix: &Voix, recette: &mut R
     ui.add_space(8.0);
     for conseil in [
         "Tourne une pastille pour la régler, clique dessus pour tout voir.",
-        "Le « + » ajoute un effet à cet endroit.",
+        "Le «\u{a0}+\u{a0}» ajoute un effet à cet endroit.",
         "Enregistre une phrase en bas : chaque réglage s'entend tout de suite.",
     ] {
         ui.label(RichText::new(conseil).color(GRIS));

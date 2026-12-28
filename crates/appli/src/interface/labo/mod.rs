@@ -70,13 +70,14 @@ pub struct Labo {
 
 impl Labo {
     #[cfg(not(windows))]
-    pub(super) fn montrer(&mut self, pastille: usize) {
+    pub(super) fn montrer(&mut self, voix: &str, pastille: usize) {
+        self.ouvrir(voix);
         self.selection = Some(pastille);
     }
 
     #[cfg(not(windows))]
     pub(super) fn defiler_en_bas(&mut self, voix: &str) {
-        self.voix = voix.into();
+        self.ouvrir(voix);
         self.defilement = f32::MIN;
     }
 
@@ -102,15 +103,19 @@ impl Labo {
         self.changer(ui, contexte, &voix.recette, recette);
     }
 
+    fn ouvrir(&mut self, voix: &str) {
+        *self = Self {
+            voix: voix.into(),
+            famille: self.famille,
+            tirages: self.tirages,
+            ..Self::default()
+        };
+    }
+
     /// Repart de zéro quand la voix a changé, et oublie une sélection qui n'existe plus.
     fn suivre(&mut self, voix: &Voix) {
         if self.voix != voix.id {
-            *self = Self {
-                voix: voix.id.clone(),
-                famille: self.famille,
-                tirages: self.tirages,
-                ..Self::default()
-            };
+            self.ouvrir(&voix.id);
         }
         let taille = voix.recette.noeuds.len();
         self.selection = self.selection.filter(|i| *i < taille);

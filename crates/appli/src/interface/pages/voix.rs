@@ -72,6 +72,7 @@ impl PageVoix {
             .chain(categories.map(Filtre::Categorie));
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+            ui.spacing_mut().button_padding.x = 10.0;
             for filtre in tous {
                 let couleur = match filtre {
                     Filtre::Toutes | Filtre::Favoris => OR,

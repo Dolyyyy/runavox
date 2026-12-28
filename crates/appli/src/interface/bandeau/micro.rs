@@ -114,7 +114,7 @@ fn expliquer(pose: &Pose) -> (&'static str, String) {
         Pose::Redemarrer => (
             "Redémarre ton PC pour finir",
             "Si rien ne change ensuite, lance l'installeur de VB-Audio et clique sur \
-             « Install Driver »."
+             «\u{a0}Install Driver\u{a0}»."
                 .into(),
         ),
         Pose::Refuse => (

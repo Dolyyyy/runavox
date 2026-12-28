@@ -61,7 +61,7 @@ impl Vide {
                 couleur: couleur_categorie(Categorie::Communaute),
                 titre: "Les voix des joueurs arrivent ici",
                 texte: "Sois parmi les premiers : fabrique une voix dans le Labo, enregistre-la, \
-                        puis clique sur « Proposer à tous ».",
+                        puis clique sur «\u{a0}Proposer à tous\u{a0}».",
                 suites: &[Suite::Labo],
             },
             Filtre::Toutes | Filtre::Categorie(_) => Self {

@@ -12,9 +12,10 @@ use crate::{
     voix::{Categorie, Voix},
 };
 use eframe::egui::{
-    Align, Align2, Color32, CursorIcon, FontId, Pos2, Rect, Response, Sense, Stroke, StrokeKind,
-    Ui, pos2, text::LayoutJob, vec2,
+    Align, Align2, Color32, CursorIcon, FontId, Galley, Pos2, Rect, Response, Sense, Stroke,
+    StrokeKind, Ui, pos2, text::LayoutJob, vec2,
 };
+use std::sync::Arc;
 
 pub fn afficher(ui: &mut Ui, contexte: &Contexte, voix: &Voix, grille: &Grille, favorite: bool) {
     let (cadre, reponse) = ui.allocate_exact_size(grille.carte, Sense::click());
@@ -79,40 +80,50 @@ fn peindre(
     }
 }
 
-/// Le nom, puis l'auteur d'une voix de la communauté, ou la description s'il y a la place.
+/// Le nom, l'auteur d'une voix de la communauté, et la description s'il y a la place.
 fn ecrire(ui: &Ui, voix: &Voix, place: Rect, grille: &Grille, couleur: Color32) {
     let signee = voix.categorie == Categorie::Communaute && !voix.auteur.is_empty();
-    let sous_titre = if signee {
-        Some((format!("par {}", voix.auteur), couleur))
-    } else {
-        grille.decrit().then(|| (voix.description.clone(), GRIS))
-    };
+    let auteur = signee.then(|| format!("par {}", voix.auteur));
     let police = gras(15.5 * grille.echelle.sqrt());
-    let nom = ligne(ui, &voix.nom, police, PARCHEMIN, place.width() - 14.0);
-    let y = if sous_titre.is_some() && !grille.decrit() {
-        place.top() - 5.0
-    } else {
-        place.top()
+    let nom = centrer(ui, &voix.nom, police, PARCHEMIN, place.width() - 14.0, 1);
+    let serre = signee && !grille.decrit();
+    let mut coin = pos2(
+        place.center().x,
+        place.top() - if serre { 5.0 } else { 0.0 },
+    );
+    let mut poser = |galley: Arc<Galley>, encre| {
+        let hauteur = galley.size().y;
+        ui.painter().galley(coin, galley, encre);
+        coin.y += hauteur + 1.0;
     };
-    let coin = pos2(place.center().x, y);
-    let dessous = coin + vec2(0.0, nom.size().y + 1.0);
-    ui.painter().galley(coin, nom, PARCHEMIN);
-    if let Some((mots, encre)) = sous_titre {
-        let mots = ligne(ui, &mots, texte(14.0), encre, place.width() - 18.0);
-        ui.painter().galley(dessous, mots, encre);
+    poser(nom, PARCHEMIN);
+    let largeur = place.width() - 18.0;
+    if let Some(auteur) = auteur {
+        poser(
+            centrer(ui, &auteur, texte(14.0), couleur, largeur, 1),
+            couleur,
+        );
+    }
+    if grille.decrit() {
+        let lignes = if signee { 1 } else { 2 };
+        poser(
+            centrer(ui, &voix.description, texte(14.0), GRIS, largeur, lignes),
+            GRIS,
+        );
     }
 }
 
-/// Une seule ligne centrée, finie par des points de suspension si elle est trop longue.
-fn ligne(
+/// Texte centré, fini par des points de suspension s'il est trop long.
+fn centrer(
     ui: &Ui,
     mots: &str,
     police: FontId,
     encre: Color32,
     largeur: f32,
-) -> std::sync::Arc<eframe::egui::Galley> {
+    lignes: usize,
+) -> Arc<Galley> {
     let mut travail = LayoutJob::simple(mots.into(), police, encre, largeur);
-    travail.wrap.max_rows = 1;
+    travail.wrap.max_rows = lignes;
     travail.halign = Align::Center;
     ui.painter().layout_job(travail)
 }

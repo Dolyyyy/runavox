@@ -22,17 +22,17 @@ impl Grille {
     pub fn calculer(largeur: f32) -> Self {
         let part = ((largeur - PAGES.0) / (PAGES.1 - PAGES.0)).clamp(0.0, 1.0);
         let visee = VISEES.0 + (VISEES.1 - VISEES.0) * part;
-        let colonnes = ((largeur + ECART) / (visee + ECART)).floor().max(1.0);
+        let colonnes = ((largeur + ECART) / (visee + ECART)).round().max(1.0);
         let cote = ((largeur - ECART * (colonnes - 1.0)) / colonnes).max(1.0);
         let echelle = (cote / CARTE).clamp(1.0, 1.45);
         let texte = if echelle >= AVEC_DESCRIPTION {
-            26.0
+            34.0
         } else {
             0.0
         };
         Self {
             colonnes: colonnes as usize,
-            carte: vec2(cote, 130.0 * echelle + 18.0 + texte),
+            carte: vec2(cote, 128.0 * echelle + 14.0 + texte),
             echelle,
         }
     }
@@ -53,7 +53,7 @@ mod tests {
             let colonnes = grille.colonnes as f32;
             let prise = colonnes * grille.carte.x + (colonnes - 1.0) * ECART;
             assert!((prise - largeur).abs() < 0.5, "{largeur} : {prise} occupés");
-            assert!(grille.carte.x >= 145.0, "{largeur} : {grille:?}");
+            assert!(grille.carte.x >= 120.0, "{largeur} : {grille:?}");
         }
     }
 
