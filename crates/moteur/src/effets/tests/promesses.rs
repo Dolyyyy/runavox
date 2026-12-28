@@ -1,10 +1,22 @@
 //! Chaque effet fait ce que son nom promet.
 use super::*;
 
-/// Ce qu'une chaîne fait au volume d'une note, en décibels, une fois en régime.
+/// La voix dans une chaîne qui ne change rien.
+fn nue(son: &[f32]) -> Vec<f32> {
+    passer("volume f=0", son)
+}
+
+/// Ce qu'une chaîne ajoute à la voix.
+fn ajout(chaine: &str, son: &[f32]) -> Vec<f32> {
+    let apres = passer(chaine, son);
+    apres.iter().zip(nue(son)).map(|(a, b)| a - b).collect()
+}
+
+/// Ce qu'une chaîne fait au volume d'une note, en décibels, une fois en régime. On compare à une
+/// chaîne qui ne fait rien : toutes coupent les notes trop basses pour une voix.
 fn gain_a(chaine: &str, frequence: f32) -> f32 {
-    let son = note(frequence, 0.6);
-    let apres = passer(chaine, &son);
+    let brut = note(frequence, 0.6);
+    let (son, apres) = (nue(&brut), passer(chaine, &brut));
     let regime = echantillons(0.3)..;
     volume_a(&apres[regime.clone()], frequence) - volume_a(&son[regime], frequence)
 }
@@ -15,6 +27,23 @@ fn le_filtre_coupe_ce_qu_on_lui_demande() {
     assert!(gain_a(franc, 100.0) < -40.0);
     assert!(gain_a(franc, 12_000.0) < -30.0);
     assert!(gain_a(franc, 1200.0).abs() < 1.0);
+}
+
+#[test]
+fn un_micro_mal_regle_ne_bourdonne_pas() {
+    // Un décalage continu, comme en ajoutent certains micros, puis un silence.
+    let decalage = 0.1;
+    let mut propre = HOMME.clone();
+    propre.resize(propre.len() + echantillons(1.0), 0.0);
+    let sale: Vec<f32> = propre.iter().map(|x| x + decalage).collect();
+    for chaine in ["geant", "cinema", "ogre | cathedrale"] {
+        let (propre, sale) = (passer(chaine, &propre), passer(chaine, &sale));
+        let parole = echantillons(0.3)..HOMME.len();
+        let ecart = volume(&sale[parole.clone()]) - volume(&propre[parole]);
+        assert!(ecart.abs() < 0.5, "{chaine} : {ecart}");
+    }
+    let silence = passer("geant", &vec![decalage; echantillons(1.0)]);
+    assert!(volume(&silence[echantillons(0.5)..]) < -80.0);
 }
 
 #[test]
@@ -92,25 +121,61 @@ fn le_son_abime_a_peu_de_niveaux() {
 }
 
 #[test]
-fn le_battement_palpite_a_sa_vitesse() {
-    let apres = passer("battement f=1 v=5", &note(1000.0, 1.0));
-    let creux = |t: f32| volume(&apres[echantillons(t)..echantillons(t + 0.004)]);
-    assert!(creux(0.098) < creux(0.198) - 25.0);
-    assert!(creux(0.298) < creux(0.398) - 25.0);
+fn le_battement_palpite_a_sa_vitesse_sans_etre_regulier() {
+    let apres = passer("battement f=1 v=5", &note(1000.0, 20.0));
+    let volumes: Vec<f32> = apres.chunks(240).map(volume).collect();
+    let creux: Vec<usize> = (3..volumes.len() - 3)
+        .filter(|&i| volumes[i] < -18.0 && volumes[i - 3..=i + 3].iter().all(|v| *v >= volumes[i]))
+        .collect();
+    assert!((85..=115).contains(&creux.len()), "{}", creux.len());
+    let durees = creux.windows(2).map(|w| w[1] - w[0]);
+    let (court, long) = (durees.clone().min().unwrap(), durees.max().unwrap());
+    assert!(long > court + 6, "{court} {long}");
 }
 
 #[test]
-fn l_echo_revient_a_l_heure() {
-    let mut son = vec![0.0; echantillons(1.0)];
-    son[0] = 0.5;
-    let apres = passer("echo f=0.5 d=300 r=0.5", &son);
-    let autour = |t: f32| {
-        let i = echantillons(t);
-        apres[i - 50..i + 50].iter().map(|x| x.abs()).sum::<f32>()
+fn l_echo_revient_a_l_heure_sans_les_graves() {
+    let revient = |frequence: f32| {
+        let mut son = note(frequence, 0.1);
+        son.resize(echantillons(1.2), 0.0);
+        let apres = passer("echo f=0.5 d=300 r=0.5 e=0", &son);
+        [0.0, 0.2, 0.3, 0.6].map(|t| {
+            let i = echantillons(t + 0.02);
+            volume_a(&apres[i..i + echantillons(0.06)], frequence)
+        })
     };
-    assert!((autour(0.3) - 0.25).abs() < 0.01, "{}", autour(0.3));
-    assert!((autour(0.6) - 0.125).abs() < 0.02, "{}", autour(0.6));
-    assert!(autour(0.15) < 1e-6);
+    let [voix, vide, premier, deuxieme] = revient(1000.0);
+    assert!(vide < voix - 50.0, "{vide}");
+    assert!((premier - voix + 6.0).abs() < 1.0, "{premier}");
+    assert!((deuxieme - premier + 6.0).abs() < 1.0, "{deuxieme}");
+    let [voix, _, premier, _] = revient(90.0);
+    assert!(premier < voix - 15.0, "{premier}");
+}
+
+#[test]
+fn les_lieux_s_effacent_pendant_qu_on_parle() {
+    // Une longue note, puis plus rien : la résonance doit être faible derrière la note, et remonter
+    // une fois qu'elle s'arrête.
+    let mut son = note(700.0, 1.5);
+    let fin = son.len();
+    son.resize(fin + echantillons(1.0), 0.0);
+    for lieu in ["cathedrale", "montagne", "miroitement"] {
+        let cle = if lieu == "miroitement" { "p" } else { "e" };
+        let resonance = |effacement: f32| {
+            let trainee = ajout(&format!("{lieu} f=0.5 {cle}={effacement}"), &son);
+            let duree = echantillons(0.35);
+            let silence = fin + echantillons(0.6);
+            [fin - duree..fin, silence..silence + duree].map(|ou| volume(&trainee[ou]))
+        };
+        let [(pendant, silence), (pendant_efface, silence_efface)] =
+            [resonance(0.0), resonance(1.0)].map(|[a, b]| (a, b));
+        assert!((silence - silence_efface).abs() < 3.0, "{lieu}");
+        // La voix baisse un peu pour laisser la place : cette part-là ne s'efface pas.
+        assert!(
+            pendant_efface < pendant - 1.5,
+            "{lieu} : {pendant} {pendant_efface}"
+        );
+    }
 }
 
 #[test]
@@ -152,9 +217,9 @@ fn le_repos_attend_la_fin_de_la_phrase() {
     let mut son = HOMME.clone();
     let fin = son.len();
     son.resize(fin + echantillons(2.0), 0.0);
-    let apres = passer("r-grogne f=1", &son);
-    assert!(volume(&apres[fin..fin + echantillons(0.3)]) < -80.0);
-    assert!(volume(&apres[fin + echantillons(0.7)..fin + echantillons(1.2)]) > -45.0);
+    let cri = ajout("r-grogne f=1", &son);
+    assert!(volume(&cri[fin..fin + echantillons(0.3)]) < -80.0);
+    assert!(volume(&cri[fin + echantillons(0.7)..fin + echantillons(1.2)]) > -45.0);
 }
 
 #[test]
@@ -163,8 +228,7 @@ fn le_repos_s_efface_quand_on_reprend_la_parole() {
     son.resize(son.len() + echantillons(1.5), 0.0);
     let reprise = son.len();
     son.extend(note(500.0, 0.5));
-    let apres = passer("r-grogne f=1 d=3", &son);
-    let cri: Vec<f32> = apres.iter().zip(&son).map(|(a, b)| a - b).collect();
+    let cri = ajout("r-grogne f=1 d=3", &son);
     assert!(volume(&cri[reprise - 4800..reprise]) > -45.0);
     assert!(volume(&cri[reprise + echantillons(0.2)..]) < -70.0);
 }

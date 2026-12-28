@@ -1,13 +1,17 @@
-//! Réseau d'échos partagé par les effets de lieu : huit échos qui se renvoient les uns aux autres,
+//! Réseau d'échos partagé par les effets de lieu : seize échos qui se renvoient les uns aux autres,
 //! après des filtres qui étalent les attaques en nuage.
 use super::{filtre::Biquad, hasard::Derive, rampe::Rampe, retard::LigneRetard};
 use crate::unites::{FREQUENCE, Hertz, Part};
 
-const ECHOS: usize = 8;
-/// Durées des huit échos, en secondes. Sans rapport simple entre elles, sinon la salle sonne creux.
+const ECHOS: usize = 16;
+/// Durées des échos, en secondes. Sans rapport simple entre elles, sinon la salle sonne creux. Moins
+/// nombreux, on entendrait leurs notes : une petite salle sonnerait comme un tuyau.
 const DUREES: [f32; ECHOS] = [
-    0.0231, 0.0293, 0.0347, 0.0419, 0.0473, 0.0541, 0.0617, 0.0713,
+    0.0211, 0.0239, 0.0263, 0.0293, 0.0331, 0.0367, 0.0401, 0.0439, 0.0479, 0.0523, 0.0569, 0.0617,
+    0.0661, 0.0709, 0.0757, 0.0811,
 ];
+/// Échos ajoutés les uns aux autres : le total garde le volume de huit.
+const VOLUME: f32 = 0.707;
 /// Agrandissement maximal des échos, avec de la marge pour leur balancement.
 const ETIREMENT_MAX: f32 = 1.4;
 /// Filtres passe-tout qui étalent les attaques, en échantillons.
@@ -37,7 +41,7 @@ impl Lieu {
             retards: DUREES.map(|d| d * etirement * FREQUENCE),
             pertes,
             // Une grande salle dure plus longtemps, elle ne doit pas être plus forte pour autant.
-            entree: (1.0 - pertes[4] * pertes[4]).sqrt(),
+            entree: (1.0 - pertes[ECHOS / 2] * pertes[ECHOS / 2]).sqrt() * VOLUME,
             amorti: 0.62 - 0.52 * clarte.0,
         }
     }
@@ -123,7 +127,7 @@ impl Reverberation {
         for (i, (echo, etouffe)) in self.echos.iter_mut().zip(self.etouffes).enumerate() {
             let signe_entree = if i & 1 == 0 { 1.0 } else { -1.0 };
             let signe_sortie = if i & 2 == 0 { 1.0 } else { -1.0 };
-            echo.ecrire(entree * signe_entree + etouffe - somme * 0.25);
+            echo.ecrire(entree * signe_entree + etouffe - somme * (2.0 / ECHOS as f32));
             sortie += etouffe * signe_sortie;
         }
         sortie

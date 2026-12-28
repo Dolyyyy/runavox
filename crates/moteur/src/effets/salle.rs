@@ -2,6 +2,7 @@
 //! la réverbération.
 use super::{
     Effet,
+    effacement::Effacement,
     filtre::Biquad,
     rampe::Rampe,
     retard::LigneRetard,
@@ -9,17 +10,23 @@ use super::{
 };
 use crate::{
     genres::reglages,
-    unites::{FREQUENCE, Millisecondes, Part},
+    unites::{Decibels, FREQUENCE, Hertz, Millisecondes, Part},
 };
 
 /// Premiers rebonds sur les murs : durée en secondes et force.
 const REBONDS: [(f32, f32); 5] = [
-    (0.0043, 0.5),
-    (0.0117, -0.42),
-    (0.0191, 0.36),
-    (0.0283, -0.3),
+    (0.0053, 0.42),
+    (0.0117, -0.4),
+    (0.0197, 0.36),
+    (0.0289, -0.3),
     (0.0397, 0.25),
 ];
+/// Une copie très proche de la voix la creuse et la fait sonner comme dans un tuyau : les rebonds
+/// attendent une part de la distance des murs, et le mur garde les aigus.
+const AVANCE_DES_REBONDS: f32 = 0.35;
+const COUPE_AIGUS: Hertz = Hertz(5500.0);
+/// Plus forte baisse de la résonance pendant qu'on parle.
+const EFFACEMENT_MAX: Decibels = Decibels(-12.0);
 
 /// Éloignement des murs, par rapport à celui de [`REBONDS`].
 fn eloignement(taille: Part) -> f32 {
@@ -31,6 +38,8 @@ pub(super) struct Salle {
     avant: LigneRetard,
     /// Les rebonds aussi laissent les graves à la voix.
     coupe_graves: Biquad,
+    coupe_aigus: Biquad,
+    effacement: Effacement,
     reverberation: Reverberation,
     /// Taille et distance en cours, qui rejoignent doucement les réglages.
     taille: Part,
@@ -47,12 +56,15 @@ impl Effet for Salle {
             reglages: *reglages,
             avant: LigneRetard::pour(Millisecondes(250.0)),
             coupe_graves: Biquad::default(),
+            coupe_aigus: Biquad::default(),
+            effacement: Effacement::new(EFFACEMENT_MAX),
             reverberation: Reverberation::new(&Lieu::new(reglages.taille, reglages.clarte)),
             taille: reglages.taille,
             distance: reglages.distance,
             retard: Rampe::new(reglages.distance.echantillons()),
             murs: Rampe::new(eloignement(reglages.taille)),
         };
+        salle.coupe_aigus.passe_bas(COUPE_AIGUS);
         salle.regler(reglages);
         salle
     }
@@ -70,9 +82,12 @@ impl Effet for Salle {
             let volume = force * (1.4 - 0.7 * self.taille.0);
             for x in bloc {
                 self.avant.ecrire(self.coupe_graves.tic(*x));
-                let retardee = self.avant.lire(self.retard.tic() + 2.0);
-                let queue = self.reverberation.tic(retardee, &lieu);
-                *x = *x * (1.0 - 0.5 * force) + (queue * 0.75 + self.rebondir() * 0.45) * volume;
+                let retard = self.retard.tic();
+                let retardee = self.avant.lire(retard + 2.0);
+                let presence = self.effacement.tic(*x, self.reglages.effacement);
+                let queue = self.reverberation.tic(retardee, &lieu) * presence;
+                let rebonds = self.rebondir(retard * AVANCE_DES_REBONDS);
+                *x = *x * (1.0 - 0.5 * force) + (queue * 0.75 + rebonds * 0.4) * volume;
             }
         }
     }
@@ -90,11 +105,12 @@ impl Salle {
         lieu
     }
 
-    fn rebondir(&mut self) -> f32 {
+    fn rebondir(&mut self, avance: f32) -> f32 {
         let eloignement = self.murs.tic() * FREQUENCE;
-        REBONDS
+        let rebonds = REBONDS
             .iter()
-            .map(|(duree, force)| self.avant.lire(duree * eloignement + 2.0) * force)
-            .sum()
+            .map(|(duree, force)| self.avant.lire(duree * eloignement + avance + 2.0) * force)
+            .sum();
+        self.coupe_aigus.tic(rebonds)
     }
 }

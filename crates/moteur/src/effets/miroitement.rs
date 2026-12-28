@@ -1,13 +1,14 @@
 //! Résonance dont chaque écho monte d'une octave : une traînée de lumière derrière la voix.
 use super::{
     Effet,
+    effacement::Effacement,
     octave::Octave,
     retard::LigneRetard,
     reverberation::{Lieu, PAS, Reverberation, approcher},
 };
 use crate::{
     genres::reglages,
-    unites::{Hertz, Millisecondes, Part},
+    unites::{Decibels, Hertz, Millisecondes, Part},
 };
 
 /// La lumière n'a pas de graves.
@@ -15,15 +16,18 @@ const COUPE_GRAVES: Hertz = Hertz(280.0);
 /// Un peu de vide entre la voix et sa traînée, pour que les mots restent nets.
 const DISTANCE: Millisecondes = Millisecondes(35.0);
 /// Part de la traînée renvoyée une octave plus haut quand l'éclat est au maximum.
-const RETOUR_MAX: f32 = 0.85;
+const RETOUR_MAX: f32 = 0.8;
 /// Les octaves s'ajoutent à la traînée : sans cela, elle couvrirait la voix.
 const VOLUME: f32 = 0.38;
+/// Plus forte baisse de la traînée pendant qu'on parle.
+const EFFACEMENT_MAX: Decibels = Decibels(-14.0);
 
 pub(super) struct Miroitement {
     reglages: reglages::Miroitement,
     avant: LigneRetard,
     reverberation: Reverberation,
     octave: Octave,
+    effacement: Effacement,
     /// Traînée montée d'une octave, à renvoyer dans le lieu.
     retour: f32,
     taille: Part,
@@ -38,6 +42,7 @@ impl Effet for Miroitement {
             avant: LigneRetard::pour(DISTANCE),
             reverberation: Reverberation::new(&Lieu::new(reglages.taille, reglages.clarte)),
             octave: Octave::new(),
+            effacement: Effacement::new(EFFACEMENT_MAX),
             retour: 0.0,
             taille: reglages.taille,
         };
@@ -63,7 +68,8 @@ impl Effet for Miroitement {
                 let trainee = self.reverberation.tic(entree, &lieu);
                 // Arrondi : quoi qu'on règle, la boucle ne peut pas s'emballer.
                 self.retour = self.octave.tic(trainee).tanh();
-                *x = *x * (1.0 - 0.4 * force) + trainee * VOLUME * force;
+                let presence = self.effacement.tic(*x, self.reglages.effacement);
+                *x = *x * (1.0 - 0.4 * force) + trainee * VOLUME * force * presence;
             }
         }
     }
@@ -80,6 +86,7 @@ mod tests {
             taille: Part(0.8),
             eclat: Part(eclat),
             clarte: Part(0.8),
+            effacement: Part(0.0),
         });
         let mut son = note(400.0, 0.3);
         son.resize(echantillons(6.0), 0.0);

@@ -399,7 +399,8 @@ les deux bouts du bouton dans le Labo.
 | `t` | Taille du lieu. Du placard à la cathédrale | de 0 à 1 | `0.5` |
 | `c` | Clarté. Tapis et tentures à gauche, pierre nue à droite | de 0 à 1 | `0.5` |
 | `d` | Distance des murs | de 0 à 120 millisecondes | `12` |
-| `g` | Couper les graves. La voix garde ses graves, le lieu n'en renvoie pas : c'est ce qui le rend net | de 20 à 600 Hz | `180` |
+| `g` | Couper les graves. La voix garde ses graves, le lieu n'en renvoie pas : c'est ce qui le rend net | de 20 à 600 Hz | `220` |
+| `e` | S'efface quand tu parles. Le lieu laisse passer tes mots et résonne dans les silences | de 0 à 1 | `0.5` |
 
 ### Écho
 
@@ -415,6 +416,7 @@ les deux bouts du bouton dans le Labo.
 | `f` | Force | de 0 à 1 | `0.35` |
 | `d` | Délai | de 20 à 1000 millisecondes | `300` |
 | `r` | Répétitions | de 0 à 0.85 | `0.35` |
+| `e` | S'efface quand tu parles. Les répétitions laissent passer tes mots et reviennent dans les silences | de 0 à 1 | `0.5` |
 
 ### Inverser
 
@@ -443,6 +445,7 @@ les deux bouts du bouton dans le Labo.
 | `t` | Taille du lieu | de 0 à 1 | `0.8` |
 | `e` | Éclat. Ce qui monte à l'octave à chaque tour | de 0 à 1 | `0.5` |
 | `c` | Clarté | de 0 à 1 | `0.6` |
+| `p` | S'efface quand tu parles. La traînée laisse passer tes mots et brille dans les silences | de 0 à 1 | `0.5` |
 
 ### Tuyau
 

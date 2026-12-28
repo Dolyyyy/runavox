@@ -2,7 +2,7 @@
 //!
 //! Deux morceaux de voix se relaient, lus à rebours, chacun fondu dans le suivant. Leurs fenêtres
 //! font toujours 1 ensemble : pas de trou ni de clic, même quand la longueur change.
-use super::{Effet, filtre::Biquad, retard::LigneRetard, suiveur::Suiveur};
+use super::{Effet, effacement::Effacement, filtre::Biquad, retard::LigneRetard};
 use crate::{
     genres::reglages,
     unites::{Decibels, FREQUENCE, Hertz, Millisecondes},
@@ -22,8 +22,6 @@ const EFFACEMENT_MAX: Decibels = Decibels(-18.0);
 /// Filtres passe-tout de la brume, en échantillons : de 30 à 90 ms, assez pour noyer une syllabe.
 const BRUME: [usize; 4] = [1447, 2111, 3001, 4211];
 const DIFFUSION: f32 = 0.6;
-/// Volume de voix auquel l'effacement est à moitié fait.
-const PAROLE: f32 = 0.025;
 /// Rend aux morceaux filtrés à peu près le volume de la voix.
 const RATTRAPAGE: f32 = 2.4;
 
@@ -97,7 +95,7 @@ pub(super) struct Inverse {
     coupe_graves: Biquad,
     /// Le second, plus haut, retient les sifflantes, qui crachotent à l'envers.
     voiles: [Voile; 2],
-    parole: Suiveur,
+    effacement: Effacement,
 }
 
 impl Effet for Inverse {
@@ -119,8 +117,7 @@ impl Effet for Inverse {
             dernier: 0,
             coupe_graves,
             voiles: Default::default(),
-            // Attaque de 10 ms, relâchement de 150 ms : une pause entre deux phrases est courte.
-            parole: Suiveur::new(1.0 / (0.01 * FREQUENCE), 1.0 / (0.15 * FREQUENCE)),
+            effacement: Effacement::new(EFFACEMENT_MAX),
         };
         effet.morceaux[1].age = demi;
         effet.regler(reglages);
@@ -138,21 +135,16 @@ impl Effet for Inverse {
         let force = self.reglages.force.0;
         for x in bloc {
             let envers = self.relire(*x);
-            let parole = self.parole.suivre(*x);
+            let presence = self.effacement.tic(*x, self.reglages.effacement);
             let brume = self.brume.tic(envers);
             let esprit = envers + (brume - envers) * self.reglages.brume.0;
-            let esprit = esprit * RATTRAPAGE * self.presence(parole).gain();
+            let esprit = esprit * RATTRAPAGE * presence;
             *x = *x * (1.0 - 0.5 * force * force) + esprit * force;
         }
     }
 }
 
 impl Inverse {
-    /// Volume laissé à l'esprit selon la force de la parole.
-    fn presence(&self, parole: f32) -> Decibels {
-        Decibels(EFFACEMENT_MAX.0 * self.reglages.effacement.0 * parole / (parole + PAROLE))
-    }
-
     /// Range la voix, et rend ce qu'on en relit à l'envers.
     fn relire(&mut self, x: f32) -> f32 {
         let demi = demi_longueur(self.reglages.duree);
@@ -252,7 +244,7 @@ mod tests {
     fn l_esprit_remonte_dans_les_pauses() {
         let mut effet = effet(560.0, 0.0);
         let bruit = |i: usize| ((i * 7919) % 1000) as f32 / 1000.0 - 0.5;
-        let part = |effet: &Inverse| effet.presence(effet.parole.niveau).0;
+        let part = |effet: &Inverse| effet.effacement.baisse(effet.reglages.effacement).0;
         let mut bloc: Vec<f32> = (0..echantillons(1.0)).map(bruit).collect();
         effet.traiter(&mut bloc);
         assert!(part(&effet) < -8.0);

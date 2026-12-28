@@ -1,10 +1,13 @@
 //! Le volume palpite.
-use super::{Effet, phase::Phase};
-use crate::genres::reglages;
+use super::{Effet, oscillation::Oscillation};
+use crate::{genres::reglages, unites::FREQUENCE};
+
+/// Même au plus calme, on entend encore palpiter.
+const AMPLEUR_MIN: f32 = 0.6;
 
 pub(super) struct Battement {
     reglages: reglages::Battement,
-    phase: Phase,
+    oscillation: Oscillation,
 }
 
 impl Effet for Battement {
@@ -13,7 +16,7 @@ impl Effet for Battement {
     fn new(reglages: &reglages::Battement) -> Self {
         Self {
             reglages: *reglages,
-            phase: Phase::default(),
+            oscillation: Oscillation::new(0x0BA7_7E3E, AMPLEUR_MIN),
         }
     }
 
@@ -23,8 +26,9 @@ impl Effet for Battement {
 
     fn traiter(&mut self, bloc: &mut [f32]) {
         for x in bloc {
-            self.phase.avancer(self.reglages.vitesse);
-            *x *= 1.0 - self.reglages.force.0 * self.phase.va_et_vient();
+            self.oscillation
+                .avancer(self.reglages.vitesse, 1.0 / FREQUENCE);
+            *x *= 1.0 - self.reglages.force.0 * self.oscillation.va_et_vient();
         }
     }
 }

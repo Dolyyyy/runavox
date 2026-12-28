@@ -187,13 +187,15 @@ genres! {
         taille: Part = "t", "Taille du lieu", 0.0..=1.0, 0.5, "Du placard à la cathédrale";
         clarte: Part = "c", "Clarté", 0.0..=1.0, 0.5, "Tapis et tentures à gauche, pierre nue à droite";
         distance: Millisecondes = "d", "Distance des murs", 0.0..=120.0, 12.0, "";
-        graves: Hertz = "g", "Couper les graves", 20.0..=600.0, 180.0, "La voix garde ses graves, le lieu n'en renvoie pas : c'est ce qui le rend net";
+        graves: Hertz = "g", "Couper les graves", 20.0..=600.0, 220.0, "La voix garde ses graves, le lieu n'en renvoie pas : c'est ce qui le rend net";
+        effacement: Part = "e", "S'efface quand tu parles", 0.0..=1.0, 0.5, "Le lieu laisse passer tes mots et résonne dans les silences";
     }
     /// Répétitions.
     Echo {
         force: Part = "f", "Force", 0.0..=1.0, 0.35, "";
         delai: Millisecondes = "d", "Délai", 20.0..=1000.0, 300.0, "";
         repetitions: Part = "r", "Répétitions", 0.0..=0.85, 0.35, "";
+        effacement: Part = "e", "S'efface quand tu parles", 0.0..=1.0, 0.5, "Les répétitions laissent passer tes mots et reviennent dans les silences";
     }
     /// De petits bouts de voix rejoués à l'envers.
     Inverse {
@@ -210,6 +212,7 @@ genres! {
         taille: Part = "t", "Taille du lieu", 0.0..=1.0, 0.8, "";
         eclat: Part = "e", "Éclat", 0.0..=1.0, 0.5, "Ce qui monte à l'octave à chaque tour";
         clarte: Part = "c", "Clarté", 0.0..=1.0, 0.6, "";
+        effacement: Part = "p", "S'efface quand tu parles", 0.0..=1.0, 0.5, "La traînée laisse passer tes mots et brille dans les silences";
     }
     /// Enfermé dans un objet creux.
     Tuyau {
