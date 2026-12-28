@@ -51,7 +51,12 @@ impl Marques {
         while k > 0 && distance(k - 1) <= distance(k) {
             k -= 1;
         }
-        let proche = self.0[k];
+        let mut proche = self.0[k];
+        // Le grain suivant tombera sur le repère suivant : c'est l'écart jusqu'à lui qui compte. Avec
+        // l'écart d'avant, deux grains voisins se croiseraient à côté dès que la note bouge.
+        if let Some(suivante) = self.0.get(k + 1).filter(|s| s.voisee && proche.voisee) {
+            proche.periode = suivante.periode;
+        }
         let voisin = if proche.position > position {
             k.checked_sub(1)
         } else {
@@ -89,7 +94,7 @@ impl Marques {
             // Il faut pouvoir lire toute la période autour du repère, qui se décale un peu en se
             // calant.
             let lisible = recus as f64 - 1.25 * periode as f64 - 4.0;
-            let limite = lisible.min(besoin + 0.7 * periode as f64);
+            let limite = lisible.min(besoin + 1.2 * periode as f64);
             let visee = derniere.position + periode as f64;
             if visee > limite {
                 break;
