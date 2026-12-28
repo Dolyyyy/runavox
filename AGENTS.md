@@ -16,7 +16,7 @@ d'effets que chacun peut modifier dans le Labo et proposer aux autres.
 | `sons/` | Les enregistrements embarqués (domaine public CC0 uniquement). |
 | `assets/` | Icônes, polices, ressources Windows, paquet VB-CABLE d'origine. |
 
-Le trajet du son, dans `crates/appli/src/coeur.rs` :
+Le trajet du son, dans `crates/appli/src/coeur/` :
 micro → anti-bruit → porte → chaîne d'effets → bruitages → limiteur → micro virtuel et casque.
 
 ## Commandes
@@ -57,7 +57,8 @@ Le code appelé par `Coeur::traiter` tourne toutes les 10 ms et n'a pas le droit
   réservés aux tests et aux données embarquées, vérifiées par un test.
 - Un fichier, un sujet, en dessous de 400 lignes environ. Une fonction tient sur un écran.
 - Un commentaire dit pourquoi, pas ce que la ligne fait déjà voir.
-- `unsafe` seulement pour appeler Windows, avec un commentaire `// SAFETY:`.
+- `unsafe` seulement pour appeler Windows (et compter les allocations dans les tests), avec un
+  commentaire `// SAFETY:`.
 - Pas de nouvelle dépendance sans bonne raison, écrite dans la PR.
 
 ## Tests

@@ -1,18 +1,25 @@
 //! La phrase témoin : on l'enregistre une fois, puis chaque voix essayée se fait entendre
 //! dessus, sans avoir à reparler dans le micro.
-use crate::{effets::Chaine, noeuds::Recette, psola::FE};
+use crate::{effets::Chaine, noeuds::Recette};
+use runavox_moteur::unites::FREQUENCE;
 use std::{path::Path, sync::Arc};
 
+/// Une seconde de son, en échantillons.
+const SECONDE: usize = FREQUENCE as usize;
 /// Au-delà, l'enregistrement s'arrête tout seul.
-pub const DUREE_MAX: usize = FE as usize * 30;
+pub const DUREE_MAX: usize = SECONDE * 30;
 /// On laisse finir les échos et la réverbération après le dernier mot.
-const TRAINE: usize = FE as usize * 2;
+const TRAINE: usize = SECONDE * 2;
 /// Silence entre deux passages quand la phrase tourne en boucle.
-const PAUSE: usize = FE as usize / 2;
-/// Fondu quand on coupe une lecture ou qu'une autre prend sa place.
-const COUPE: f32 = 1.0 / (0.02 * FE);
+const PAUSE: usize = SECONDE / 2;
+/// Baisse du volume à chaque échantillon quand on coupe : silence en 20 ms.
+const COUPE: f32 = 50.0 / FREQUENCE;
 /// En dessous, on considère que personne ne parle.
 const SILENCE: f32 = 0.004;
+/// Ce qu'on garde avant le premier mot et après le dernier.
+const MARGE: usize = SECONDE / 10;
+/// Une phrase plus courte est un bruit de souris.
+const DUREE_MIN: usize = SECONDE / 3;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 #[repr(u32)]
@@ -23,8 +30,9 @@ pub enum Etape {
     Joue,
 }
 impl Etape {
-    pub fn depuis(n: u32) -> Self {
-        match n {
+    /// Contraire de `as u32`, pour passer par un compteur partagé.
+    pub fn depuis(numero: u32) -> Self {
+        match numero {
             1 => Self::Enregistre,
             2 => Self::Joue,
             _ => Self::Repos,
@@ -57,12 +65,13 @@ impl Lecture {
         }
     }
 
-    pub fn regler(&mut self, r: &Recette) {
-        self.chaine.regler(r)
+    pub fn regler(&mut self, recette: &Recette) {
+        self.chaine.regler(recette);
     }
 
+    /// Termine la lecture par un court fondu.
     pub fn couper(&mut self) {
-        self.coupee = true
+        self.coupee = true;
     }
 
     /// Échantillons déjà lus de la phrase, sans compter la traîne.
@@ -75,22 +84,22 @@ impl Lecture {
             || (!self.boucle && self.position >= self.son.len() + TRAINE)
     }
 
-    /// Ajoute la phrase transformée à `sortie`. Faux quand il n'y a plus rien à entendre.
+    /// Ajoute la phrase transformée à `sortie`. `brouillon` doit déjà avoir la place. Faux quand il n'y a plus rien à entendre.
     pub fn jouer(&mut self, sortie: &mut [f32], brouillon: &mut Vec<f32>) -> bool {
         brouillon.clear();
         for _ in 0..sortie.len() {
             brouillon.push(self.son.get(self.position).copied().unwrap_or(0.0));
             self.position += 1;
             if self.boucle && self.position >= self.son.len() + PAUSE {
-                self.position = 0
+                self.position = 0;
             }
         }
         self.chaine.traiter(brouillon);
-        for (s, x) in sortie.iter_mut().zip(brouillon.iter()) {
+        for (sortie, x) in sortie.iter_mut().zip(brouillon.iter()) {
             if self.coupee {
-                self.gain = (self.gain - COUPE).max(0.0)
+                self.gain = (self.gain - COUPE).max(0.0);
             }
-            *s += x * self.gain
+            *sortie += x * self.gain;
         }
         !self.finie()
     }
@@ -98,34 +107,36 @@ impl Lecture {
 
 /// Enlève le silence avant et après la parole. Rien si on n'a rien dit.
 pub fn rogner(son: &[f32]) -> Option<Vec<f32>> {
-    let marge = FE as usize / 10;
-    let debut = son.iter().position(|x| x.abs() > SILENCE)?;
-    let fin = son.iter().rposition(|x| x.abs() > SILENCE)?;
-    let coupe = &son[debut.saturating_sub(marge)..(fin + marge).min(son.len())];
-    (coupe.len() > FE as usize / 3).then(|| coupe.to_vec())
+    let audible = |x: &f32| x.abs() > SILENCE;
+    let debut = son.iter().position(audible)?;
+    let fin = son.iter().rposition(audible)?;
+    let parole = &son[debut.saturating_sub(MARGE)..(fin + MARGE).min(son.len())];
+    (parole.len() > DUREE_MIN).then(|| parole.to_vec())
 }
 
 pub fn ecrire(fichier: &Path, son: &[f32]) -> Result<(), hound::Error> {
     let format = hound::WavSpec {
         channels: 1,
-        sample_rate: FE as u32,
+        sample_rate: SECONDE as u32,
         bits_per_sample: 16,
         sample_format: hound::SampleFormat::Int,
     };
-    let mut w = hound::WavWriter::create(fichier, format)?;
+    let mut sortie = hound::WavWriter::create(fichier, format)?;
     for x in son {
-        w.write_sample((x.clamp(-1.0, 1.0) * f32::from(i16::MAX)) as i16)?
+        sortie.write_sample((x.clamp(-1.0, 1.0) * f32::from(i16::MAX)) as i16)?;
     }
-    w.finalize()
+    sortie.finalize()
 }
 
+/// Relit une phrase gardée. Rien si le fichier manque ou n'est pas de nous.
 pub fn lire(fichier: &Path) -> Option<Vec<f32>> {
-    let mut r = hound::WavReader::open(fichier).ok()?;
-    let f = r.spec();
-    if f.channels != 1 || f.sample_rate != FE as u32 || f.bits_per_sample != 16 {
+    let mut lecteur = hound::WavReader::open(fichier).ok()?;
+    let format = lecteur.spec();
+    if format.channels != 1 || format.sample_rate != SECONDE as u32 || format.bits_per_sample != 16
+    {
         return None;
     }
-    let son: Vec<f32> = r
+    let son: Vec<f32> = lecteur
         .samples::<i16>()
         .take(DUREE_MAX)
         .map_while(Result::ok)
@@ -137,9 +148,12 @@ pub fn lire(fichier: &Path) -> Option<Vec<f32>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::essais::DossierProvisoire;
+
+    const BLOC: usize = 480;
 
     fn parole(secondes: f32) -> Vec<f32> {
-        (0..(secondes * FE) as usize)
+        (0..(secondes * FREQUENCE) as usize)
             .map(|i| (i as f32 * 0.02).sin() * 0.3)
             .collect()
     }
@@ -150,51 +164,55 @@ mod tests {
 
     #[test]
     fn le_silence_autour_de_la_phrase_est_enleve() {
-        let mut s = vec![0.0; FE as usize];
-        s.extend(parole(1.0));
-        s.extend(vec![0.0; FE as usize * 2]);
-        let r = rogner(&s).unwrap();
-        let duree = r.len() as f32 / FE;
+        let mut son = vec![0.0; SECONDE];
+        son.extend(parole(1.0));
+        son.extend(vec![0.0; SECONDE * 2]);
+        let duree = rogner(&son).unwrap().len() as f32 / FREQUENCE;
         assert!((1.0..1.3).contains(&duree), "{duree} s");
     }
 
     #[test]
-    fn un_enregistrement_muet_n_est_pas_garde() {
-        assert!(rogner(&vec![0.0; FE as usize * 3]).is_none());
+    fn un_enregistrement_ou_personne_ne_parle_n_est_pas_garde() {
         assert!(rogner(&[]).is_none());
+        assert!(rogner(&vec![0.0; SECONDE * 3]).is_none());
+        let mut clic = vec![0.0; SECONDE * 3];
+        clic[SECONDE] = 0.5;
+        assert!(rogner(&clic).is_none(), "un clic de souris");
     }
 
     #[test]
     fn sans_boucle_la_lecture_s_arrete_apres_la_traine() {
-        let mut l = lecture(false);
-        let (mut b, mut n) = (vec![], 0);
-        while l.jouer(&mut [0.0; 480], &mut b) {
-            n += 480;
-            assert!(n < FE as usize * 10, "ne s'arrête jamais");
+        let mut lecture = lecture(false);
+        let (mut brouillon, mut joues) = (vec![], 0);
+        while lecture.jouer(&mut [0.0; BLOC], &mut brouillon) {
+            joues += BLOC;
+            assert!(joues < SECONDE * 10, "ne s'arrête jamais");
         }
-        assert!(n >= FE as usize / 2 + TRAINE - 480);
-        assert_eq!(l.position(), FE as usize / 2);
+        assert!(joues >= SECONDE / 2 + TRAINE - BLOC);
+        assert_eq!(lecture.position(), SECONDE / 2);
     }
 
     #[test]
     fn en_boucle_la_lecture_ne_finit_que_si_on_la_coupe() {
-        let mut l = lecture(true);
-        let mut b = vec![];
+        let mut lecture = lecture(true);
+        let mut brouillon = vec![];
         for _ in 0..1000 {
-            assert!(l.jouer(&mut [0.0; 480], &mut b));
+            assert!(lecture.jouer(&mut [0.0; BLOC], &mut brouillon));
         }
-        l.couper();
-        assert!((0..4).any(|_| !l.jouer(&mut [0.0; 480], &mut b)));
+        lecture.couper();
+        assert!((0..4).any(|_| !lecture.jouer(&mut [0.0; BLOC], &mut brouillon)));
     }
 
     #[test]
     fn le_fichier_rend_la_meme_phrase() {
-        let f = std::env::temp_dir().join(format!("runavox-phrase-{}.wav", std::process::id()));
-        let s = parole(0.4);
-        ecrire(&f, &s).unwrap();
-        let r = lire(&f).unwrap();
-        std::fs::remove_file(&f).unwrap();
-        assert_eq!(r.len(), s.len());
-        assert!(r.iter().zip(&s).all(|(a, b)| (a - b).abs() < 1e-3));
+        let dossier = DossierProvisoire::new("phrase");
+        let fichier = dossier.chemin().join("phrase.wav");
+        let son = parole(0.4);
+        ecrire(&fichier, &son).unwrap();
+        let relue = lire(&fichier).unwrap();
+        assert_eq!(relue.len(), son.len());
+        assert!(relue.iter().zip(&son).all(|(a, b)| (a - b).abs() < 1e-3));
+        std::fs::write(&fichier, "pas un son").unwrap();
+        assert!(lire(&fichier).is_none());
     }
 }
