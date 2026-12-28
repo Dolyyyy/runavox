@@ -4,7 +4,7 @@
   "description": "Énorme : on entend ses poumons",
   "icone": "giant",
   "auteur": "Runavox",
-  "volume": -3.4,
+  "volume": -2.0,
   "effets": [
     "geant h=-6 t=-4.8",
     "b-troll f=0.12 h=-5 a=0.9",

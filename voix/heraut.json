@@ -4,7 +4,7 @@
   "description": "Porte à travers une cour de château",
   "icone": "trumpet-flag",
   "auteur": "Runavox",
-  "volume": -0.7,
+  "volume": -0.4,
   "effets": [
     "expression e=1.4",
     "cinema f=0.75",

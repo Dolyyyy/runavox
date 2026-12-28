@@ -4,7 +4,7 @@
   "description": "La bête gronde sous chaque mot",
   "icone": "werewolf",
   "auteur": "Runavox",
-  "volume": -2.7,
+  "volume": -1.6,
   "effets": [
     "ogre h=-4 t=-2.6 e=1.3",
     "rauque f=0.7",

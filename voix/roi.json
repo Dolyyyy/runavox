@@ -4,7 +4,7 @@
   "description": "Lourde, fatiguée, dans la salle du trône",
   "icone": "king",
   "auteur": "Runavox",
-  "volume": -2.1,
+  "volume": -1.9,
   "effets": [
     "vieillard h=-4 t=-2 e=0.9",
     "rauque f=0.28",

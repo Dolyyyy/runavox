@@ -4,7 +4,7 @@
   "description": "En transe, plusieurs voix à la fois",
   "icone": "crystal-ball",
   "auteur": "Runavox",
-  "volume": -2.4,
+  "volume": -0.5,
   "effets": [
     "hauteur h=-1 e=0.45 a=0.6",
     "foule f=0.5 n=4 e=3 r=60",

@@ -4,7 +4,7 @@
   "description": "Résonne dans le métal",
   "icone": "black-knight-helm",
   "auteur": "Runavox",
-  "volume": -1.6,
+  "volume": -1.4,
   "effets": [
     "hauteur h=-3 t=-1.5 a=0.4",
     "armure f=0.6",

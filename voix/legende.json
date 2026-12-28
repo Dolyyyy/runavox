@@ -4,7 +4,7 @@
   "description": "Épique, sur toute la vallée",
   "icone": "crown",
   "auteur": "Runavox",
-  "volume": -4.0,
+  "volume": -3.6,
   "effets": [
     "seigneur h=-4 t=-2.4 e=1.2",
     "octave f=0.25",

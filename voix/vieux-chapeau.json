@@ -4,7 +4,7 @@
   "description": "Râpeuse et malicieuse, dans du vieux cuir",
   "icone": "hood",
   "auteur": "Runavox",
-  "volume": -1.2,
+  "volume": -0.7,
   "effets": [
     "vieillard h=-3 t=-1 e=1.5",
     "rauque f=0.5",

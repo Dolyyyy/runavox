@@ -4,7 +4,7 @@
   "description": "Comme rappelée d'un autre temps",
   "icone": "cloud-ring",
   "auteur": "Runavox",
-  "volume": -0.6,
+  "volume": 0.3,
   "effets": [
     "filtre h=4200 b=300",
     "tourbillon f=0.25",

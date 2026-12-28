@@ -4,7 +4,7 @@
   "description": "Crie très fort sur son destinataire",
   "icone": "envelope",
   "auteur": "Runavox",
-  "volume": -4.6,
+  "volume": -4.1,
   "effets": [
     "expression h=2 t=0.5 e=1.8",
     "cinema f=1",

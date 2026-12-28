@@ -4,7 +4,7 @@
   "description": "Une gorge en feu, avec quelque chose en dessous",
   "icone": "daemon-skull",
   "auteur": "Runavox",
-  "volume": -2.8,
+  "volume": -1.1,
   "effets": [
     "geant h=-6 t=-3.6 e=1.15",
     "octave f=0.35 h=-12 t=-1 r=0",

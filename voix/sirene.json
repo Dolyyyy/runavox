@@ -4,7 +4,7 @@
   "description": "Chantante, sous la surface du lac",
   "icone": "mermaid",
   "auteur": "Runavox",
-  "volume": 3.1,
+  "volume": 5.1,
   "effets": [
     "hauteur h=5 t=1.2 a=1",
     "tremble f=0.6 v=3.2",

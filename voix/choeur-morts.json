@@ -4,7 +4,7 @@
   "description": "Toute une foule parle avec toi",
   "icone": "death-skull",
   "auteur": "Runavox",
-  "volume": -2.9,
+  "volume": -1.7,
   "effets": [
     "seigneur t=-1 e=0.6",
     "foule f=0.8 n=5 e=4 r=130",

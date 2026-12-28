@@ -4,7 +4,7 @@
   "description": "Pâteuse, rauque, pas très maligne",
   "icone": "troll",
   "auteur": "Runavox",
-  "volume": -3.3,
+  "volume": -2.1,
   "effets": [
     "ogre h=-6 t=-4 e=1.4",
     "rauque f=0.55",

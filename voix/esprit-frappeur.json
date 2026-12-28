@@ -4,7 +4,7 @@
   "description": "Moqueuse, qui rebondit partout",
   "icone": "imp-laugh",
   "auteur": "Runavox",
-  "volume": -3.6,
+  "volume": -3.3,
   "effets": [
     "lutin h=6 t=3.5 e=2",
     "tremble f=0.9 v=6",

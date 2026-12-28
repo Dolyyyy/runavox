@@ -4,7 +4,7 @@
   "description": "La tête dans le lac",
   "icone": "drowning",
   "auteur": "Runavox",
-  "volume": -1.6,
+  "volume": -1.1,
   "effets": [
     "sous-leau",
     "choeur f=0.9",

@@ -4,7 +4,7 @@
   "description": "Respire fort derrière un masque de métal",
   "icone": "visored-helm",
   "auteur": "Runavox",
-  "volume": -1.0,
+  "volume": -0.7,
   "effets": [
     "hauteur h=-2.5 t=-1.2 e=0.7 a=0.5",
     "armure f=0.45 n=210",

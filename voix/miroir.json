@@ -4,7 +4,7 @@
   "description": "Lisse, froide, dédoublée",
   "icone": "mirror-mirror",
   "auteur": "Runavox",
-  "volume": -2.6,
+  "volume": -1.8,
   "effets": [
     "hauteur h=1 t=0.8 e=0.6",
     "double f=0.6 h=0.15 t=0.3 r=28",

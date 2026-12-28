@@ -4,7 +4,7 @@
   "description": "Une tête dans les flammes",
   "icone": "fireplace",
   "auteur": "Runavox",
-  "volume": -1.4,
+  "volume": -1.3,
   "effets": [
     "filtre h=3800 b=90",
     "battement f=0.2 v=7",

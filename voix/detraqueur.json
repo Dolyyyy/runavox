@@ -4,7 +4,7 @@
   "description": "Un souffle glacé, presque plus de mots",
   "icone": "grim-reaper",
   "auteur": "Runavox",
-  "volume": -3.2,
+  "volume": -2.1,
   "effets": [
     "geant h=-6 t=-4 e=0.4",
     "souffle f=0.6",

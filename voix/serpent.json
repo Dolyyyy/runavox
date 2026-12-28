@@ -4,7 +4,7 @@
   "description": "Que du souffle et des sifflements",
   "icone": "snake-tongue",
   "auteur": "Runavox",
-  "volume": -0.8,
+  "volume": -0.4,
   "effets": [
     "murmure f=0.95",
     "hauteur t=1",

@@ -4,7 +4,7 @@
   "description": "Basse, avec des plaintes dans son ombre",
   "icone": "hooded-figure",
   "auteur": "Runavox",
-  "volume": -2.4,
+  "volume": -2.2,
   "effets": [
     "seigneur h=-4.5 t=-2.2 e=0.75",
     "octave f=0.35",

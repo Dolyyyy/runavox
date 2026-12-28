@@ -4,7 +4,7 @@
   "description": "De la pierre qui parle",
   "icone": "gargoyle",
   "auteur": "Runavox",
-  "volume": -2.0,
+  "volume": -1.2,
   "effets": [
     "ogre h=-5 t=-2.2 e=0.6",
     "rauque f=0.6",

@@ -4,7 +4,7 @@
   "description": "Froide, sifflante, presque murmurée",
   "icone": "cowled",
   "auteur": "Runavox",
-  "volume": -1.6,
+  "volume": -1.0,
   "effets": [
     "spectral",
     "souffle f=0.35",

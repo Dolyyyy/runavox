@@ -4,7 +4,7 @@
   "description": "Feule plus qu'il ne parle",
   "icone": "lion",
   "auteur": "Runavox",
-  "volume": -1.1,
+  "volume": -0.5,
   "effets": [
     "ogre h=-2.5 t=-1.8 e=1.2",
     "rauque f=0.6",

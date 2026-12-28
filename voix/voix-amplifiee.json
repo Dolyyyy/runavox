@@ -4,7 +4,7 @@
   "description": "Le sort qui porte la voix dans tout le stade",
   "icone": "sound-waves",
   "auteur": "Runavox",
-  "volume": -0.2,
+  "volume": 0.4,
   "effets": [
     "cinema f=0.95",
     "egal g=2 m=2 p=2",
