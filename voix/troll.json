@@ -4,14 +4,13 @@
   "description": "Pâteuse, rauque, pas très maligne",
   "icone": "troll",
   "auteur": "Runavox",
-  "volume": -0.0,
+  "volume": -0.8,
   "effets": [
-    "ogre h=-4.8 t=-4.4 e=1.4 a=0.5",
-    "rauque f=0.2",
-    "b-troll f=0.22 h=-3 a=0.94",
-    "filtre h=5500 b=70 p=Douce",
-    "cinema f=0.6 c=0.2",
-    "egal g=-1 b=-2 p=3",
-    "r-grogne f=0.28 d=1.2"
+    "ogre h=-6 t=-4 e=1.4",
+    "rauque f=0.55",
+    "b-troll f=0.4 h=-2 a=0.92",
+    "cinema f=0.75 c=0.4",
+    "egal g=3 b=-2 p=4",
+    "r-grogne f=0.4 d=1.2"
   ]
 }

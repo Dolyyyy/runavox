@@ -4,11 +4,11 @@
   "description": "Un esprit murmure derrière tes mots",
   "icone": "mermaid",
   "auteur": "Runavox",
-  "volume": 6.5,
+  "volume": 4.1,
   "effets": [
-    "inverse f=0.7 c=0.45 e=0.7 b=0.6",
-    "filtre h=20000 b=280 p=Douce",
-    "miroitement f=0.3",
-    "cathedrale f=0.36 t=0.8 c=0.55 d=45 g=300"
+    "inverse f=0.8 d=600 c=0.4 r=0.2 e=0.5 b=1",
+    "filtre h=20000 b=130 p=Douce",
+    "egal m=-1",
+    "cathedrale f=0.2 t=0.7 c=0.45 d=60 g=250 e=0.4"
   ]
 }

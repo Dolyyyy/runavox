@@ -4,10 +4,10 @@
   "description": "Marche même avec une voix grave au départ",
   "icone": "female",
   "auteur": "Runavox",
-  "volume": -1.5,
+  "volume": -2.1,
   "effets": [
-    "dame h=6.4 t=3 e=1.2 a=0.9",
-    "cinema f=0.3 c=0.1",
-    "egal g=-2 b=-1"
+    "dame",
+    "cinema f=0.35",
+    "egal g=-3 p=1 a=2"
   ]
 }

@@ -4,10 +4,10 @@
   "description": "Plus jeune de quelques années",
   "icone": "pointy-hat",
   "auteur": "Runavox",
-  "volume": -2.1,
+  "volume": -2.2,
   "effets": [
-    "enfant h=4.2 t=2.7 e=1.3 a=0.8",
-    "cinema f=0.3 c=0.1",
-    "egal g=-2 p=1"
+    "enfant h=8 t=3.2 e=1.25",
+    "cinema f=0.35",
+    "egal g=-2 a=2"
   ]
 }
