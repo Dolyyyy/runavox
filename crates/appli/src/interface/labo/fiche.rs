@@ -61,8 +61,17 @@ impl Labo {
                 None
             })
             .inner;
-        // « Partir de zéro » a pu changer de voix.
-        if contexte.etat.courante().id != voix.id {
+        let actuelle = contexte.etat.courante();
+        // « Partir de zéro » a changé de voix.
+        if actuelle.id != voix.id {
+            return;
+        }
+        // « Rétablir » a remis la voix d'origine : ça s'annule comme le reste.
+        if actuelle.recette != voix.recette {
+            let heure = ui.input(|entrees| entrees.time);
+            self.historique
+                .noter(&voix.recette, &actuelle.recette, heure);
+            ecoute::faire_entendre(&contexte.etat);
             return;
         }
         if let (Some(i), Some(demande)) = (choisi, demande) {
@@ -199,6 +208,16 @@ fn fiche_voix(ui: &mut Ui, contexte: &mut Contexte, voix: &Voix, recette: &mut R
                 ..Voix::default()
             });
             contexte.fenetre = Some(Fenetre::renommer(&contexte.etat.courante()));
+        }
+        let modifiee = contexte.etat.r().reglees.contains_key(&voix.id);
+        if modifiee && !mienne {
+            let retablir = Bouton::new("Rétablir").afficher(ui, &contexte.icones);
+            if retablir
+                .on_hover_text("Remet la voix comme à l'origine")
+                .clicked()
+            {
+                contexte.etat.retablir();
+            }
         }
         if !mienne {
             return;

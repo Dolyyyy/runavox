@@ -104,19 +104,19 @@ impl App {
             .show(ui, |ui| barre::afficher(ui, contexte, &mut self.lecteur));
         fixe(Panel::left("rail"), 212.0, theme::PANNEAU, Margin::same(14))
             .show(ui, |ui| rail::afficher(ui, contexte));
+        let largeur = largeur_fiche(ui.ctx().content_rect().width());
+        let fiche = fixe(
+            Panel::right("fiche"),
+            largeur,
+            theme::FICHE,
+            Margin::same(18),
+        );
         match contexte.page {
             Page::Voix => {
-                fixe(Panel::right("fiche"), 276.0, theme::FICHE, Margin::same(18))
-                    .show(ui, |ui| fiche::afficher(ui, contexte));
+                fiche.show(ui, |ui| fiche::afficher(ui, contexte));
             }
             Page::Labo => {
-                fixe(
-                    Panel::right("reglage"),
-                    292.0,
-                    theme::FICHE,
-                    Margin::same(18),
-                )
-                .show(ui, |ui| self.labo.fiche(ui, contexte));
+                fiche.show(ui, |ui| self.labo.fiche(ui, contexte));
             }
             Page::Bruitages | Page::Reglages => {}
         }
@@ -176,6 +176,11 @@ impl eframe::App for App {
         ctx.request_repaint_after(cadence(&ctx));
     }
 
+    #[cfg(not(windows))]
+    fn raw_input_hook(&mut self, _: &egui::Context, entrees: &mut egui::RawInput) {
+        self.poser_souris(&mut entrees.events);
+    }
+
     fn on_exit(&mut self, _: Option<&eframe::glow::Context>) {
         self.contexte.etat.sauver();
         self.contexte.etat.ecrire();
@@ -186,6 +191,11 @@ impl eframe::App for App {
 fn cadence(ctx: &egui::Context) -> Duration {
     let devant = ctx.input(|entrees| entrees.focused) || cfg!(not(windows));
     Duration::from_millis(if devant { 33 } else { 400 })
+}
+
+/// Le panneau de droite s'élargit avec la fenêtre, sans jamais étouffer la page.
+fn largeur_fiche(fenetre: f32) -> f32 {
+    (fenetre * 0.18 + 70.0).clamp(246.0, 340.0)
 }
 
 fn fond(couleur: Color32, marge: Margin) -> Frame {
@@ -203,6 +213,13 @@ fn fixe(panneau: Panel, taille: f32, couleur: Color32, marge: Margin) -> Panel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn la_fiche_suit_la_fenetre() {
+        assert!((246.0..250.0).contains(&largeur_fiche(980.0)));
+        assert!((280.0..300.0).contains(&largeur_fiche(1220.0)));
+        assert_eq!(largeur_fiche(1920.0), 340.0);
+    }
 
     #[test]
     fn les_niveaux_montent_tout_de_suite_et_retombent_doucement() {

@@ -1,16 +1,19 @@
 //! Le Labo : la voix est une chaîne posée sur une toile, du micro à la voix finale. On ajoute
 //! des pastilles, on tourne leur bouton, on les déplace, on les coupe.
+mod bouts;
 mod cable;
 mod disposition;
 mod fiche;
 mod historique;
+mod mouvement;
 mod palette;
 mod pastille;
 mod toile;
+mod voisins;
 
 use super::{
     Contexte,
-    composants::Bouton,
+    composants::{Bouton, outil},
     fenetres::Fenetre,
     icones,
     lecteur::ecoute,
@@ -20,8 +23,9 @@ use crate::{
     noeuds::{FAMILLES, MAX_NOEUDS, Modele, Noeud, Recette},
     voix::{self, MES_VOIX, Voix},
 };
-use eframe::egui::{Align, Color32, Key, Layout, Rect, RichText, Sense, Ui, pos2};
+use eframe::egui::{Align, Color32, Key, Label, Layout, Rect, RichText, Sense, Ui, pos2};
 use historique::Historique;
+use mouvement::Mouvement;
 
 /// Une couleur par famille d'effets, dans l'ordre de `FAMILLES`.
 const TEINTES: [Color32; FAMILLES.len()] = [OR, ROSE, VERT, CUIVRE, BLEU, TURQUOISE, VIOLET];
@@ -49,6 +53,9 @@ pub struct Labo {
     pub(super) famille: Option<usize>,
     recherche: String,
     glisse: Option<Glisse>,
+    /// Le bouton qu'on tourne a été pris par le point de son cadran.
+    en_rond: bool,
+    mouvement: Mouvement,
     historique: Historique,
     /// Défilement de la toile, négatif vers le bas.
     defilement: f32,
@@ -59,6 +66,12 @@ impl Labo {
     #[cfg(not(windows))]
     pub(super) fn montrer(&mut self, pastille: usize) {
         self.selection = Some(pastille);
+    }
+
+    #[cfg(not(windows))]
+    pub(super) fn defiler_en_bas(&mut self, voix: &str) {
+        self.voix = voix.into();
+        self.defilement = f32::MIN;
     }
 
     pub(super) fn afficher(&mut self, ui: &mut Ui, contexte: &mut Contexte) {
@@ -126,50 +139,57 @@ impl Labo {
             (false, false) => "voix livrée",
         };
         ui.horizontal(|ui| {
-            ui.label(RichText::new(&voix.nom).font(titre(26.0)));
-            let couleur = couleur_categorie(&voix.categorie);
-            ui.label(RichText::new(origine).font(texte(15.0)).color(couleur));
+            // Les boutons de droite passent avant un nom trop long.
+            let place = (ui.available_width() - 260.0).max(80.0);
+            let nom = RichText::new(&voix.nom).font(titre(26.0));
+            let nom = ui.scope(|ui| {
+                ui.set_max_width(place);
+                ui.add(Label::new(nom).truncate())
+            });
+            if place - nom.response.rect.width() > 140.0 {
+                let couleur = couleur_categorie(&voix.categorie);
+                ui.label(RichText::new(origine).font(texte(15.0)).color(couleur));
+            }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let enregistrer = Bouton::new("Enregistrer la voix")
-                    .icone(icones::ENREGISTRER)
-                    .important()
-                    .afficher(ui, &contexte.icones);
-                if enregistrer
-                    .on_hover_text("La garde dans « Mes voix »")
-                    .clicked()
-                {
-                    enregistrer_copie(contexte, voix);
-                }
-                let partager = Bouton::new("Partager")
-                    .icone(icones::PARTAGER)
-                    .afficher(ui, &contexte.icones);
-                if partager
-                    .on_hover_text("Copie un code à coller dans Discord")
-                    .clicked()
-                {
-                    ui.ctx().copy_text(voix::vers_code(voix));
-                    contexte.etat.dire("Code copié, colle-le dans Discord");
-                }
-                if self.historique.peut_annuler() {
-                    let annuler = Bouton::new("Annuler")
-                        .icone(icones::ANNULER)
-                        .afficher(ui, &contexte.icones);
-                    if annuler.on_hover_text("Ctrl+Z").clicked() {
-                        self.revenir(contexte, false);
-                    }
-                }
-                if modifiee && !mienne {
-                    let retablir = Bouton::new("Rétablir").afficher(ui, &contexte.icones);
-                    if retablir
-                        .on_hover_text("Remet la voix comme à l'origine")
-                        .clicked()
-                    {
-                        contexte.etat.retablir();
-                        self.voix.clear();
-                    }
-                }
+                self.outils_de_l_entete(ui, contexte, voix);
             })
         });
+    }
+
+    fn outils_de_l_entete(&mut self, ui: &mut Ui, contexte: &mut Contexte, voix: &Voix) {
+        let nom = if ui.available_width() > 330.0 {
+            "Enregistrer la voix"
+        } else {
+            "Enregistrer"
+        };
+        let enregistrer = Bouton::new(nom)
+            .icone(icones::ENREGISTRER)
+            .important()
+            .afficher(ui, &contexte.icones);
+        if enregistrer
+            .on_hover_text("La garde dans « Mes voix »")
+            .clicked()
+        {
+            enregistrer_copie(contexte, voix);
+        }
+        let aide = "Copie un code à coller dans Discord";
+        if outil(ui, &contexte.icones, icones::PARTAGER, aide).clicked() {
+            ui.ctx().copy_text(voix::vers_code(voix));
+            contexte.etat.dire("Code copié, colle-le dans Discord");
+        }
+        let (annulable, refaisable) = (
+            self.historique.peut_annuler(),
+            self.historique.peut_refaire(),
+        );
+        for (utilisable, icone, aide, refaire) in [
+            (refaisable, icones::REFAIRE, "Refaire (Ctrl+Y)", true),
+            (annulable, icones::ANNULER, "Annuler (Ctrl+Z)", false),
+        ] {
+            let bouton = |ui: &mut Ui| outil(ui, &contexte.icones, icone, aide);
+            if ui.add_enabled_ui(utilisable, bouton).inner.clicked() {
+                self.revenir(contexte, refaire);
+            }
+        }
     }
 
     /// Applique une nouvelle chaîne et garde l'ancienne pour « Annuler ».

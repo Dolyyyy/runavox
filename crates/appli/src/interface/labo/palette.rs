@@ -6,7 +6,7 @@ use crate::{
         composants::{carre, champ_recherche},
         icones,
         recherche::correspond,
-        theme::{CARTE_CLAIRE, GRIS, PANNEAU, PARCHEMIN, TRAIT, texte, titre, voile},
+        theme::{CARTE_CLAIRE, GRIS, PANNEAU, PARCHEMIN, TOILE, TRAIT, texte, titre, voile},
     },
     noeuds::{FAMILLES, MODELES, Modele, Recette},
 };
@@ -15,14 +15,25 @@ use eframe::egui::{
     Ui, UiBuilder, pos2, vec2,
 };
 
-/// Ce que la palette ouverte cache de la toile, barre comprise.
-pub const HAUTEUR: f32 = 346.0;
+/// Ce que la barre des familles cache de la toile, marges comprises.
 const HAUTEUR_BARRE: f32 = 66.0;
-/// Largeur d'une famille dans la barre.
+/// Largeur d'une famille dans la barre, quand il y a la place.
 const CASE: f32 = 58.0;
+/// Les familles, et le dé au bout.
+const CASES: f32 = FAMILLES.len() as f32 + 1.0;
 
-pub fn hauteur_occupee(ouverte: bool) -> f32 {
-    if ouverte { HAUTEUR } else { HAUTEUR_BARRE }
+/// Hauteur du panneau ouvert : il laisse toujours voir une ligne de pastilles.
+fn hauteur_panneau(toile: f32) -> f32 {
+    (toile - 190.0).clamp(150.0, 262.0)
+}
+
+/// Ce que la palette cache en bas de la toile.
+pub fn hauteur_occupee(toile: f32, ouverte: bool) -> f32 {
+    if ouverte {
+        HAUTEUR_BARRE + 18.0 + hauteur_panneau(toile)
+    } else {
+        HAUTEUR_BARRE
+    }
 }
 
 impl Labo {
@@ -33,19 +44,22 @@ impl Labo {
         zone: Rect,
         recette: &mut Recette,
     ) {
-        let cases = FAMILLES.len() + 1;
+        let case = ((zone.width() - 36.0) / CASES).min(CASE);
         let barre = Rect::from_center_size(
             pos2(zone.center().x, zone.bottom() - 38.0),
-            vec2(CASE * cases as f32 + 20.0, 54.0),
+            vec2(case * CASES + 20.0, 54.0),
         );
         if let Some(famille) = self.famille {
-            let hauteur = 262.0f32.min(zone.height() - 190.0).max(150.0);
+            let hauteur = hauteur_panneau(zone.height());
             let largeur = (zone.width() - 28.0).min(850.0);
             let coin = pos2(
                 zone.center().x - largeur / 2.0,
                 barre.top() - 10.0 - hauteur,
             );
             let cadre = Rect::from_min_size(coin, vec2(largeur, hauteur));
+            // Rien ne dépasse entre le panneau et la barre.
+            let dessous = Rect::from_min_max(pos2(cadre.left(), cadre.center().y), barre.max);
+            ui.painter().rect_filled(dessous, 0.0, TOILE);
             self.effets(ui, contexte, cadre, famille, recette);
         }
         self.familles(ui, contexte, barre, recette);
@@ -199,8 +213,12 @@ fn case(
     (nom, icone, couleur): (&str, &str, Color32),
     ouverte: bool,
 ) -> bool {
-    let centre = pos2(barre.left() + 39.0 + CASE * place as f32, barre.center().y);
-    let cadre = Rect::from_center_size(centre, vec2(54.0, 46.0));
+    let largeur = (barre.width() - 20.0) / CASES;
+    let centre = pos2(
+        barre.left() + 10.0 + largeur * (place as f32 + 0.5),
+        barre.center().y,
+    );
+    let cadre = Rect::from_center_size(centre, vec2(largeur - 4.0, 46.0));
     let reponse = ui
         .interact(cadre, Id::unique(("famille", place)), Sense::click())
         .on_hover_cursor(CursorIcon::PointingHand);

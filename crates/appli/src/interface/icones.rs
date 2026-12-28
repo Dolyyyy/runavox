@@ -32,6 +32,8 @@ icones! {
     ONDES = "sound-waves"
     OREILLE = "human-ear"
     PARTAGER = "share"
+    REFAIRE = "clockwise-rotation"
+    TELECHARGER = "cloud-download"
     VOIX = "sing"
 }
 

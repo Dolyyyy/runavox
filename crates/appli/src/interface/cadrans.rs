@@ -1,8 +1,8 @@
 //! Tout ce qui se tourne ou se glisse : arcs, boutons ronds et curseurs.
 use super::theme::{GRIS, OR, PARCHEMIN, TRAIT, gras, texte};
 use eframe::egui::{
-    self, Align, Color32, CursorIcon, Layout, Painter, Pos2, Rect, Response, RichText, Sense,
-    Shape, Stroke, Ui, Vec2, pos2, vec2,
+    self, Color32, CursorIcon, Painter, Pos2, Rect, Response, RichText, Sense, Shape, Stroke, Ui,
+    Vec2, pos2, vec2,
 };
 use runavox_moteur::genres::{Reglage, Unite};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
@@ -14,6 +14,18 @@ const TOUR: f32 = PI * 1.5;
 /// Angle, en radians, d'une position de 0 à 1 sur un cadran.
 pub fn angle(position: f32) -> f32 {
     DEBUT + TOUR * position
+}
+
+/// Position, de 0 à 1, visée par une souris à cet écart du centre. Dans l'ouverture du bas,
+/// c'est le bout le plus proche.
+pub fn position(souris: Vec2) -> f32 {
+    let parcouru = (souris.angle() - DEBUT).rem_euclid(TAU);
+    let ouverture = TAU - TOUR;
+    if parcouru > TOUR + ouverture / 2.0 {
+        0.0
+    } else {
+        (parcouru / TOUR).min(1.0)
+    }
 }
 
 /// Point du cadran à cette position.
@@ -75,13 +87,7 @@ pub fn curseur(ui: &mut Ui, reglage: &Reglage, valeur: &mut f32, depart: f32) ->
     let reponse = ui
         .push_id(reglage.nom, |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
-            ui.horizontal(|ui| {
-                ui.label(RichText::new(reglage.nom).font(texte(15.5)));
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let ecrit = RichText::new(reglage.ecrire(*valeur));
-                    ui.label(ecrit.font(gras(14.5)).color(GRIS))
-                })
-            });
+            legende(ui, reglage.nom, &reglage.ecrire(*valeur));
             let mut position = reglage.position(*valeur);
             let reponse = Glissiere::pour(reglage, depart).afficher(ui, &mut position);
             if reponse.changed() {
@@ -95,6 +101,27 @@ pub fn curseur(ui: &mut Ui, reglage: &Reglage, valeur: &mut f32, depart: f32) ->
         reponse.on_hover_text(reglage.aide);
     }
     change
+}
+
+/// Le nom à gauche, la valeur à droite. Sur une fiche étroite, l'unité laisse sa place au nom.
+fn legende(ui: &mut Ui, nom: &str, valeur: &str) {
+    let ecrire = |texte: &str| ui.painter().layout_no_wrap(texte.into(), gras(14.5), GRIS);
+    let nom = ui
+        .painter()
+        .layout_no_wrap(nom.into(), texte(15.5), PARCHEMIN);
+    let largeur = ui.available_width();
+    let mut droite = ecrire(valeur);
+    if nom.size().x + droite.size().x + 8.0 > largeur
+        && let Some((nombre, _)) = valeur.split_once(' ')
+    {
+        droite = ecrire(nombre);
+    }
+    let (cadre, _) = ui.allocate_exact_size(vec2(largeur, 24.0), Sense::hover());
+    let haut = |hauteur: f32| cadre.center().y - hauteur / 2.0;
+    let coin = pos2(cadre.right() - droite.size().x, haut(droite.size().y));
+    let peintre = ui.painter();
+    peintre.galley(pos2(cadre.left(), haut(nom.size().y)), nom, PARCHEMIN);
+    peintre.galley(coin, droite, GRIS);
 }
 
 fn liste(ui: &mut Ui, reglage: &Reglage, noms: &[&str], valeur: &mut f32) -> bool {
@@ -185,6 +212,31 @@ mod tests {
         assert!(bout(0.0).x < -0.7 && bout(0.0).y > 0.7);
         assert!(bout(0.5).x.abs() < 1e-5 && bout(0.5).y < -0.99);
         assert!(bout(1.0).x > 0.7 && bout(1.0).y > 0.7);
+    }
+
+    #[test]
+    fn viser_un_point_du_cadran_rend_sa_position() {
+        for i in 1..20 {
+            let voulue = i as f32 / 20.0;
+            let trouvee = position(point(Pos2::ZERO, 40.0, voulue).to_vec2());
+            assert!((trouvee - voulue).abs() < 1e-4, "{voulue} donne {trouvee}");
+        }
+        assert_eq!(position(vec2(-0.1, 1.0)), 0.0);
+        assert_eq!(position(vec2(0.1, 1.0)), 1.0);
+    }
+
+    #[test]
+    fn valeur_et_angle_font_l_aller_retour() {
+        for reglage in Genre::TOUS.iter().flat_map(|genre| genre.reglages()) {
+            if matches!(reglage.unite, Unite::Choix(_) | Unite::Nombre) {
+                continue;
+            }
+            let milieu = reglage.valeur(0.37);
+            let vise = point(Pos2::ZERO, 40.0, reglage.position(milieu));
+            let revenue = reglage.valeur(position(vise.to_vec2()));
+            let ecart = (revenue - milieu).abs() / (reglage.max - reglage.min);
+            assert!(ecart < 1e-3, "{} : {milieu} et {revenue}", reglage.nom);
+        }
     }
 
     #[test]

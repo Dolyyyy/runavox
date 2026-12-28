@@ -5,12 +5,16 @@ use eframe::egui::{Vec2, vec2};
 /// Place d'une pastille à l'échelle 1, avec ses boutons dessous.
 const LARGEUR: f32 = 122.0;
 const HAUTEUR: f32 = 172.0;
-/// Écart le plus large, quand il y a peu de pastilles.
-const LARGEUR_MAX: f32 = 158.0;
+/// Écart le plus large, et échelle la plus grande, quand il y a de la place pour tout voir en
+/// grand sur une seule ligne.
+const LARGEUR_MAX: f32 = 178.0;
+const ECHELLE_MAX: f32 = 1.35;
 /// Du haut d'une ligne au centre de ses pastilles.
 const CENTRE: f32 = 76.0;
 /// Bords de la toile, et place de la barre de familles en bas.
 const BORDS: f32 = 40.0;
+/// Place des boutons sous la voix finale, qui ne rapetissent pas avec le reste.
+const BOUTONS: f32 = 72.0;
 const PIED: f32 = 78.0;
 const ECHELLES: [f32; 4] = [1.0, 0.92, 0.84, 0.76];
 
@@ -42,10 +46,12 @@ impl Disposition {
             .unwrap_or(ECHELLES[ECHELLES.len() - 1]);
         let par_ligne = contient(echelle).min(places);
         let lignes = lignes(echelle);
-        let pas = if lignes == 1 {
-            (largeur / places as f32).min(LARGEUR_MAX)
+        let (pas, echelle) = if lignes == 1 {
+            let pas = (largeur / places as f32).min(LARGEUR_MAX);
+            let permise = (pas / LARGEUR).min(Self::hauteur_libre(toile) / HAUTEUR / 2.0);
+            (pas, permise.clamp(echelle, ECHELLE_MAX))
         } else {
-            largeur / par_ligne as f32
+            (largeur / par_ligne as f32, echelle)
         };
         Self {
             echelle,
@@ -62,7 +68,9 @@ impl Disposition {
 
     /// Ce qui dépasse et demande de faire défiler.
     pub fn depassement(&self) -> f32 {
-        (self.pas.y * self.lignes as f32 - Self::hauteur_libre(self.toile)).max(0.0)
+        let derniere = self.pas.y * (self.lignes - 1) as f32;
+        let bas = derniere + (CENTRE + 41.0) * self.echelle + BOUTONS;
+        (bas - Self::hauteur_libre(self.toile)).max(0.0)
     }
 
     pub fn ligne(&self, place: usize) -> usize {
@@ -114,9 +122,17 @@ mod tests {
     #[test]
     fn une_chaine_courte_tient_sur_une_ligne_centree() {
         let d = Disposition::calculer(NORMALE, 4);
-        assert_eq!((d.lignes, d.echelle), (1, 1.0));
+        assert_eq!(d.lignes, 1);
         let milieu = (d.centre(0).x + d.centre(3).x) / 2.0;
         assert!((milieu - NORMALE.x / 2.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn un_grand_ecran_agrandit_les_pastilles_un_petit_les_reduit() {
+        let echelle = |toile, places| Disposition::calculer(toile, places).echelle;
+        assert!(echelle(GRANDE, 6) > 1.2);
+        assert!(echelle(PETITE, 18) < 0.8);
+        assert!(echelle(GRANDE, 2) <= ECHELLE_MAX);
     }
 
     #[test]

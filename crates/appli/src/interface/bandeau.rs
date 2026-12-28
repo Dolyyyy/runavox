@@ -23,7 +23,7 @@ pub fn afficher(ui: &mut Ui, contexte: &mut Contexte) {
 /// Dans le Labo, une ligne suffit : la place est pour la toile.
 fn rappel(ui: &mut Ui, contexte: &mut Contexte) {
     ui.horizontal(|ui| {
-        let absent = "Micro virtuel absent : le jeu n'entend pas encore ta voix transformée.";
+        let absent = "Micro virtuel absent : le jeu ne t'entend pas encore.";
         ui.label(RichText::new(absent).color(OR));
         if contexte.etat.lire(&contexte.etat.pose) == Pose::EnCours {
             ui.add(Spinner::new().color(OR).size(18.0));

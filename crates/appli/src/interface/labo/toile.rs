@@ -1,22 +1,17 @@
 //! La toile : le fond, les deux bouts, les « + » et ce qu'on y dépose.
-use super::{Glisse, Labo, cable, disposition::Disposition, palette, teinte};
+use super::{Glisse, Labo, bouts, cable, disposition::Disposition, palette, teinte};
 use crate::{
     interface::{
         Contexte,
-        cadrans::arc,
-        composants::{carre, part_du_niveau},
-        icones,
-        theme::{
-            CARTE, CARTE_CLAIRE, GRIS, NUIT, OR, POINTILLE, TOILE, TRAIT, couleur_categorie, gras,
-            texte, voile,
-        },
+        composants::carre,
+        theme::{CARTE_CLAIRE, GRIS, NUIT, OR, POINTILLE, TOILE, texte, voile},
     },
     noeuds::Recette,
     voix::Voix,
 };
 use eframe::egui::{
-    Align2, Color32, CursorIcon, Id, LayerId, Order, Painter, Pos2, Rect, Response, Sense, Stroke,
-    Ui, pos2, vec2,
+    Align2, CursorIcon, Id, LayerId, Order, Painter, Pos2, Rect, Response, Sense, Stroke, Ui, Vec2,
+    pos2, vec2,
 };
 
 /// Ce que tout le monde partage pour dessiner une image de la toile.
@@ -26,6 +21,11 @@ pub struct Scene {
     pub instant: f32,
     pub souris: Option<Pos2>,
     pub disposition: Disposition,
+    pub echelle: f32,
+    /// Taille de chaque place, de 0 à 1 pendant qu'elle apparaît.
+    pub tailles: Vec<f32>,
+    /// Faux quand la voix sort telle quelle.
+    pub actif: bool,
     /// Centres du micro, des pastilles, puis de la voix finale.
     pub centres: Vec<Pos2>,
     /// Endroits où ajouter un effet : le n-ième est juste avant la pastille n.
@@ -55,10 +55,11 @@ impl Labo {
         let fond = ui.interact(zone, Id::unique("toile"), Sense::click_and_drag());
         let peintre = ui.painter_at(zone);
         peindre_fond(&peintre, zone);
-        let scene = self.scene(ui, &fond, peintre, zone, recette.noeuds.len());
+        let actif = contexte.etat.r().actif;
+        let scene = self.scene(ui, &fond, peintre, zone, recette, actif);
         cable::peindre(&scene, contexte.niveaux);
         self.ajouts(ui, &scene);
-        bouts(contexte, &scene, voix);
+        bouts::afficher(ui, contexte, &scene, voix);
         if recette.noeuds.is_empty() {
             let invite = "Ajoute un premier effet avec le « + », ou tire une voix au sort.";
             let place = pos2(zone.center().x, scene.centres[0].y - 84.0);
@@ -85,8 +86,10 @@ impl Labo {
         fond: &Response,
         peintre: Painter,
         zone: Rect,
-        effets: usize,
+        recette: &Recette,
+        actif: bool,
     ) -> Scene {
+        let effets = recette.noeuds.len();
         let disposition = Disposition::calculer(zone.size(), effets + 2);
         self.defiler(ui, fond, &disposition);
         if fond.clicked() {
@@ -96,19 +99,46 @@ impl Labo {
         }
         let montee = self.montee(ui, zone, &disposition, effets);
         let origine = zone.min + vec2(0.0, montee + self.defilement);
+        self.poser_en_douceur(ui, zone, &disposition, recette);
+        let posees = self.mouvement.posees();
+        let centres: Vec<Pos2> = posees.iter().map(|posee| origine + posee.place).collect();
+        let ajout = |i: usize| centres[i] + disposition.apres(i) - disposition.centre(i);
+        let echelle = Id::unique("echelle");
         Scene {
             zone,
             peintre,
             instant: ui.input(|entrees| entrees.time) as f32,
             souris: ui.input(|entrees| entrees.pointer.hover_pos()),
-            centres: (0..effets + 2)
-                .map(|i| origine + disposition.centre(i))
-                .collect(),
-            ajouts: (0..=effets)
-                .map(|i| origine + disposition.apres(i))
-                .collect(),
+            ajouts: (0..=effets).map(ajout).collect(),
+            tailles: posees.iter().map(|posee| posee.taille).collect(),
+            echelle: ui
+                .ctx()
+                .animate_value_with_time(echelle, disposition.echelle, 0.15),
+            centres,
             disposition,
+            actif,
             glisse: self.glisse.is_some(),
+        }
+    }
+
+    /// Fait glisser chaque pastille vers sa place.
+    fn poser_en_douceur(
+        &mut self,
+        ui: &Ui,
+        zone: Rect,
+        disposition: &Disposition,
+        recette: &Recette,
+    ) {
+        let noms = recette.noeuds.iter().map(|noeud| noeud.modele.id);
+        let voulues: Vec<(&'static str, Vec2)> = std::iter::once("micro")
+            .chain(noms)
+            .chain(["finale"])
+            .enumerate()
+            .map(|(i, nom)| (nom, disposition.centre(i)))
+            .collect();
+        let duree = ui.input(|entrees| entrees.stable_dt).min(0.05);
+        if self.mouvement.avancer(&voulues, zone.size(), duree) {
+            ui.ctx().request_repaint();
         }
     }
 
@@ -127,7 +157,7 @@ impl Labo {
         let visee = if self.famille.is_some() {
             let place = self.insertion.or(self.selection).map_or(effets, |i| i + 1);
             let ligne = disposition.ligne(place.min(effets + 1));
-            let libre = zone.height() - palette::HAUTEUR;
+            let libre = zone.height() - palette::hauteur_occupee(zone.height(), true);
             let milieu = (libre / 2.0 - 8.0).max(58.0 * disposition.echelle);
             milieu - disposition.premiere_ligne() - disposition.pas.y * ligne as f32
         } else {
@@ -189,7 +219,7 @@ impl Labo {
         }
         let glisse = self.glisse.take();
         let sur_la_palette = scene.souris.is_some_and(|souris| {
-            let hauteur = palette::hauteur_occupee(self.famille.is_some());
+            let hauteur = palette::hauteur_occupee(scene.zone.height(), self.famille.is_some());
             souris.y > scene.zone.bottom() - hauteur
         });
         let Some(endroit) = scene.vise().filter(|_| !sur_la_palette) else {
@@ -239,52 +269,6 @@ fn peindre_ajout(peintre: &Painter, centre: Pos2, vif: f32, choisi: bool) {
     for sens in [vec2(bras, 0.0), vec2(0.0, bras)] {
         peintre.line_segment([centre - sens, centre + sens], plume);
     }
-}
-
-/// Le micro au début, la voix finale au bout, chacun avec son niveau.
-fn bouts(contexte: &Contexte, scene: &Scene, voix: &Voix) {
-    let (Some(debut), Some(fin)) = (scene.centres.first(), scene.centres.last()) else {
-        return;
-    };
-    let couleur = couleur_categorie(&voix.categorie);
-    let niveaux = contexte.niveaux;
-    for (centre, icone, nom, niveau, couleur) in [
-        (*debut, icones::MICRO, "Ton micro", niveaux.micro, GRIS),
-        (
-            *fin,
-            voix.icone.as_str(),
-            "Voix finale",
-            niveaux.sortie,
-            couleur,
-        ),
-    ] {
-        bout(contexte, scene, centre, icone, niveau, couleur);
-        let place = centre + vec2(0.0, 55.0 * scene.disposition.echelle);
-        scene
-            .peintre
-            .text(place, Align2::CENTER_CENTER, nom, gras(14.0), GRIS);
-    }
-}
-
-fn bout(
-    contexte: &Contexte,
-    scene: &Scene,
-    centre: Pos2,
-    icone: &str,
-    niveau: f32,
-    couleur: Color32,
-) {
-    let echelle = scene.disposition.echelle;
-    let peintre = &scene.peintre;
-    peintre.circle_filled(centre, 38.0 * echelle, TOILE);
-    peintre.circle_filled(centre, 32.0 * echelle, CARTE);
-    peintre.circle_filled(centre, 32.0 * echelle, voile(couleur, 0.16));
-    let rayon = 37.0 * echelle;
-    arc(peintre, centre, rayon, 0.0, 1.0, Stroke::new(3.0, TRAIT));
-    let part = part_du_niveau(niveau).max(0.001);
-    arc(peintre, centre, rayon, 0.0, part, Stroke::new(3.0, couleur));
-    let cadre = carre(centre, 38.0 * echelle);
-    contexte.icones.peindre(peintre, icone, cadre, couleur);
 }
 
 #[cfg(test)]

@@ -4,7 +4,7 @@ use crate::interface::{
     Niveaux,
     theme::{OR, voile},
 };
-use eframe::egui::{Pos2, Rect, Shape, Stroke, pos2};
+use eframe::egui::{Pos2, Rect, Shape, Stroke, pos2, vec2};
 use std::f32::consts::PI;
 
 /// Un point du câble tous les quelques pixels.
@@ -12,11 +12,12 @@ const PAS: f32 = 4.0;
 
 pub fn peindre(scene: &Scene, niveaux: Niveaux) {
     let fil = tracer(scene, niveaux);
-    let lueur = voile(OR, 0.07 + 0.1 * niveaux.sortie.min(1.0));
-    let epaisseur = 9.0 * scene.disposition.echelle;
+    let force = if scene.actif { 1.0 } else { 0.4 };
+    let lueur = voile(OR, force * (0.07 + 0.1 * niveaux.sortie.min(1.0)));
+    let epaisseur = 9.0 * scene.echelle;
     let peintre = &scene.peintre;
     peintre.add(Shape::line(fil.clone(), Stroke::new(epaisseur, lueur)));
-    peintre.add(Shape::line(fil, Stroke::new(2.2, voile(OR, 0.7))));
+    peintre.add(Shape::line(fil, Stroke::new(2.2, voile(OR, 0.7 * force))));
 }
 
 fn tracer(scene: &Scene, niveaux: Niveaux) -> Vec<Pos2> {
@@ -31,7 +32,7 @@ fn tracer(scene: &Scene, niveaux: Niveaux) -> Vec<Pos2> {
         }
         let avance = i as f32 / bouts as f32;
         let niveau = niveaux.micro * (1.0 - avance) + niveaux.sortie * avance;
-        let amplitude = niveau.min(1.0).powf(0.6) * 15.0 * scene.disposition.echelle + 0.6;
+        let amplitude = niveau.min(1.0).powf(0.6) * 15.0 * scene.echelle + 0.6;
         vibrer(&mut fil, &mut parcouru, scene.instant, amplitude, de, vers);
     }
     fil
@@ -45,15 +46,21 @@ fn vibrer(
     de: Pos2,
     vers: Pos2,
 ) {
-    let largeur = vers.x - de.x;
-    for i in 0..=(largeur / PAS) as usize {
+    let ecart = vers - de;
+    // Deux pastilles qui se croisent pendant un déplacement : un trait droit suffit.
+    if ecart.x < PAS {
+        fil.extend([de, vers]);
+        return;
+    }
+    for i in 0..=(ecart.x / PAS) as usize {
         let avance = i as f32 * PAS;
         *parcouru += PAS;
         let x = *parcouru;
         let onde = (x * 0.085 - instant * 9.0).sin() + 0.5 * (x * 0.19 + instant * 7.0).sin();
         // Rien ne bouge aux deux bouts, là où le câble est branché.
-        let ventre = (avance / largeur * PI).sin();
-        fil.push(pos2(de.x + avance, de.y + amplitude * ventre * onde));
+        let part = avance / ecart.x;
+        let ventre = (part * PI).sin();
+        fil.push(de + part * ecart + vec2(0.0, amplitude * ventre * onde));
     }
     fil.push(vers);
 }

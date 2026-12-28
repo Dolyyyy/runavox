@@ -7,11 +7,11 @@ mod options;
 use super::{
     Contexte,
     cadrans::anneau,
-    composants::{Bouton, carre, disque, part_du_niveau, symbole_arret, symbole_lecture},
+    composants::{Bouton, carre, disque, outil, part_du_niveau, symbole_arret, symbole_lecture},
     icones,
     theme::{
-        CARTE, CARTE_CLAIRE, GRIS, NUIT, OR, OR_CLAIR, PANNEAU, PARCHEMIN, ROUGE, ROUGE_CLAIR,
-        SURVOL, TRAIT, gras, texte, voile,
+        CARTE, GRIS, NUIT, OR, OR_CLAIR, PANNEAU, PARCHEMIN, ROUGE, ROUGE_CLAIR, TRAIT, gras,
+        texte, voile,
     },
 };
 use crate::{coeur::Ordre, phrase::Etape};
@@ -139,10 +139,17 @@ impl Lecteur {
             } else {
                 options_rangees(ui, contexte, suivi.joue(), &mut self.options);
             }
-            if outil(ui, contexte, icones::CORBEILLE, "Effacer ma phrase").clicked() {
+            if outil(ui, &contexte.icones, icones::CORBEILLE, "Effacer ma phrase").clicked() {
                 etat.effacer_phrase();
             }
-            if outil(ui, contexte, icones::MICRO, "Enregistrer une autre phrase").clicked() {
+            if outil(
+                ui,
+                &contexte.icones,
+                icones::MICRO,
+                "Enregistrer une autre phrase",
+            )
+            .clicked()
+            {
                 ecoute::enregistrer(etat);
             }
             let duree = format!("{:.1} s", suivi.duree()).replace('.', ",");
@@ -199,7 +206,12 @@ fn invitation(ui: &Ui, contexte: &Contexte, cadre: Rect) {
 
 /// Un bouton qui ouvre les trois interrupteurs, quand la barre est étroite.
 fn options_rangees(ui: &mut Ui, contexte: &Contexte, joue: bool, ouvertes: &mut bool) {
-    let bouton = outil(ui, contexte, icones::CURSEURS, "Options de la phrase");
+    let bouton = outil(
+        ui,
+        &contexte.icones,
+        icones::CURSEURS,
+        "Options de la phrase",
+    );
     if bouton.clicked() {
         *ouvertes = !*ouvertes;
     }
@@ -232,25 +244,6 @@ fn bouton_rond(ui: &mut Ui, nom: &str, repos: Color32, survol: Color32) -> Respo
     let (cadre, _) = ui.allocate_exact_size(Vec2::splat(38.0), Sense::hover());
     let id = ui.scope_id().with(nom);
     disque(ui, ui.painter(), id, cadre.center(), 17.0, (repos, survol))
-}
-
-/// Petit bouton carré avec une icône seule.
-fn outil(ui: &mut Ui, contexte: &Contexte, icone: &str, aide: &str) -> Response {
-    let (cadre, reponse) = ui.allocate_exact_size(Vec2::splat(32.0), Sense::click());
-    let reponse = reponse
-        .on_hover_cursor(CursorIcon::PointingHand)
-        .on_hover_text(aide);
-    let fond = if reponse.hovered() {
-        SURVOL
-    } else {
-        CARTE_CLAIRE
-    };
-    ui.painter().rect_filled(cadre, 9.0, fond);
-    let place = carre(cadre.center(), 18.0);
-    contexte
-        .icones
-        .peindre(ui.painter(), icone, place, PARCHEMIN);
-    reponse
 }
 
 /// Un nombre qui change, sans faire bouger ce qui l'entoure.

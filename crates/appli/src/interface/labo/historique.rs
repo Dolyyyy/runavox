@@ -29,6 +29,10 @@ impl Historique {
         !self.passe.is_empty()
     }
 
+    pub fn peut_refaire(&self) -> bool {
+        !self.futur.is_empty()
+    }
+
     /// Rend la recette d'avant et garde `actuelle` pour la refaire.
     pub fn annuler(&mut self, actuelle: Recette) -> Option<Recette> {
         let avant = self.passe.pop()?;

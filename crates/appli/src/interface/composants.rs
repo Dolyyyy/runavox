@@ -68,6 +68,24 @@ impl<'a> Bouton<'a> {
     }
 }
 
+/// Petit bouton carré, avec une icône pour seul texte.
+pub fn outil(ui: &mut Ui, icones: &Icones, icone: &str, aide: &str) -> Response {
+    let (cadre, reponse) = ui.allocate_exact_size(Vec2::splat(32.0), Sense::click());
+    let reponse = reponse
+        .on_hover_cursor(CursorIcon::PointingHand)
+        .on_hover_text(aide);
+    let utilisable = ui.is_enabled();
+    let fond = if utilisable && reponse.hovered() {
+        SURVOL
+    } else {
+        CARTE_CLAIRE
+    };
+    ui.painter().rect_filled(cadre, 9.0, fond);
+    let place = carre(cadre.center(), 18.0);
+    icones.peindre(ui.painter(), icone, place, PARCHEMIN);
+    reponse
+}
+
 /// Disque cliquable posé à un endroit précis, avec ses couleurs au repos et au survol. À
 /// l'appelant de peindre son symbole.
 pub fn disque(
@@ -90,6 +108,14 @@ pub fn symbole_lecture(peintre: &Painter, centre: Pos2, rayon: f32, couleur: Col
     let sommets = [vec2(-0.6, -0.95), vec2(1.0, 0.0), vec2(-0.6, 0.95)];
     let points = sommets.map(|sommet| centre + sommet * rayon).to_vec();
     peintre.add(Shape::convex_polygon(points, couleur, Stroke::NONE));
+}
+
+/// Petite flèche ouverte, vers la gauche (`cote` -1) ou la droite (1).
+pub fn chevron(peintre: &Painter, centre: Pos2, rayon: f32, cote: f32, couleur: Color32) {
+    let pointe = centre + vec2(rayon * 0.55 * cote, 0.0);
+    let aile = |y: f32| centre + vec2(-rayon * 0.55 * cote, rayon * y);
+    let ligne = vec![aile(-1.0), pointe, aile(1.0)];
+    peintre.add(Shape::line(ligne, Stroke::new(1.8, couleur)));
 }
 
 pub fn symbole_arret(peintre: &Painter, centre: Pos2, rayon: f32, couleur: Color32) {
