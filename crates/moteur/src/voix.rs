@@ -1,254 +1,142 @@
-//! Les voix livrées avec l'appli. Des personnages types, réglés à la main : aucune
+//! Les voix. Celles livrées avec l'appli sont des personnages types, réglés à la main : aucune
 //! n'imite un acteur ou une actrice.
-use crate::{
-    ancien::Params,
-    noeuds::{MAX_NOEUDS, Recette, ecrite},
-};
+use crate::{ancien::Params, noeuds::Recette};
 use serde::{Deserialize, Serialize};
 
+mod categorie;
+mod code;
+mod fiche;
+mod texte;
+
+pub use categorie::{CATEGORIES, COMMUNAUTE, Categorie, MES_VOIX};
+pub use code::{depuis_code, vers_code};
+pub use fiche::{Fiche, catalogue, livrees};
+pub use texte::{DESCRIPTION_MAX, NOM_MAX, ligne, slug};
+
+const SANS_NOM: &str = "Sans nom";
+const ICONE_PAR_DEFAUT: &str = "magic-swirl";
+
+/// Une voix telle que l'appli s'en sert et la garde dans `reglages.json`.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
-#[serde(from = "Lue")]
+#[serde(from = "VoixLue")]
 pub struct Voix {
     pub id: String,
     pub nom: String,
     #[serde(rename = "desc")]
     pub description: String,
     #[serde(rename = "cat")]
-    pub categorie: String,
+    pub categorie: Categorie,
     pub icone: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub auteur: String,
     #[serde(rename = "r")]
     pub recette: Recette,
 }
+
 impl Default for Voix {
     fn default() -> Self {
         Self {
             id: String::new(),
-            nom: "Sans nom".into(),
+            nom: SANS_NOM.into(),
             description: String::new(),
-            categorie: MES_VOIX.into(),
-            icone: "magic-swirl".into(),
+            categorie: Categorie::MesVoix,
+            icone: ICONE_PAR_DEFAUT.into(),
             auteur: String::new(),
             recette: Recette::default(),
         }
     }
 }
-/// Lit aussi les voix des versions 0.1 et 0.2 (`p`).
-#[derive(Deserialize)]
-struct Lue {
-    #[serde(default)]
+
+/// Ce qu'on accepte de lire, dans `reglages.json` comme dans un code. La catégorie n'en fait pas
+/// partie : une voix qu'on garde ou qu'on reçoit va toujours dans « Mes voix ».
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct VoixLue {
     id: String,
-    #[serde(default)]
     nom: String,
-    #[serde(default)]
-    desc: String,
-    #[serde(default)]
+    #[serde(rename = "desc")]
+    description: String,
     icone: String,
-    #[serde(default)]
     auteur: String,
-    r: Option<Recette>,
-    p: Option<Params>,
+    #[serde(rename = "r")]
+    recette: Option<Recette>,
+    /// Réglages des versions 0.1 et 0.2.
+    #[serde(rename = "p")]
+    ancienne: Option<Params>,
 }
-impl From<Lue> for Voix {
-    fn from(l: Lue) -> Self {
-        nettoyer(Voix {
-            id: l.id,
-            nom: l.nom,
-            description: l.desc,
-            categorie: MES_VOIX.into(),
-            icone: l.icone,
-            auteur: l.auteur,
-            recette: l
-                .r
-                .or_else(|| l.p.map(|p| Recette::ancienne(&p)))
-                .unwrap_or_default(),
+
+impl From<VoixLue> for Voix {
+    fn from(lue: VoixLue) -> Self {
+        let recette = lue
+            .recette
+            .or_else(|| lue.ancienne.as_ref().map(Recette::ancienne));
+        nettoyer(Self {
+            id: lue.id,
+            nom: lue.nom,
+            description: lue.description,
+            categorie: Categorie::MesVoix,
+            icone: lue.icone,
+            auteur: lue.auteur,
+            recette: recette.unwrap_or_default(),
         })
     }
 }
 
-pub const MES_VOIX: &str = "Mes voix";
-pub const COMMUNAUTE: &str = "Communauté";
-pub const CATEGORIES: [&str; 6] = [
-    "Sorciers",
-    "Créatures",
-    "Esprits",
-    "Narration",
-    "Objets enchantés",
-    "Classiques",
-];
-
-/// Une voix dans un fichier : `voix/` (livrées) et `communaute/` (proposées par les joueurs).
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Fiche {
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub id: String,
-    pub nom: String,
-    pub categorie: String,
-    pub description: String,
-    pub icone: String,
-    pub auteur: String,
-    /// Correction de volume en dB, mesurée par `runavox --niveaux`.
-    #[serde(default)]
-    pub volume: f32,
-    pub effets: Vec<String>,
-}
-
-impl Fiche {
-    pub fn vers_voix(&self, id: &str) -> Result<Voix, String> {
-        if self.effets.len() > MAX_NOEUDS {
-            return Err(format!("{MAX_NOEUDS} effets au maximum"));
-        }
-        let mut r = ecrite(&self.effets.join(" | "))?;
-        r.gain = borne_gain(self.volume);
-        Ok(Voix {
-            id: id.into(),
-            categorie: self.categorie.clone(),
-            recette: r,
-            ..nettoyer(Voix {
-                nom: self.nom.clone(),
-                description: self.description.clone(),
-                icone: self.icone.clone(),
-                auteur: self.auteur.clone(),
-                ..Default::default()
-            })
-        })
-    }
-    pub fn de(v: &Voix, categorie: &str) -> Self {
-        Self {
-            id: String::new(),
-            nom: v.nom.clone(),
-            categorie: categorie.into(),
-            description: v.description.clone(),
-            icone: v.icone.clone(),
-            auteur: v.auteur.clone(),
-            volume: (v.recette.gain * 10.0).round() / 10.0,
-            effets: v.recette.lignes(),
-        }
-    }
-}
-fn borne_gain(g: f32) -> f32 {
-    if g.is_finite() {
-        g.clamp(-24.0, 24.0)
-    } else {
-        0.0
+/// Rend présentable une voix venue d'ailleurs, et la range dans « Mes voix ».
+#[must_use]
+pub fn nettoyer(voix: Voix) -> Voix {
+    let nom = ligne(&voix.nom, NOM_MAX);
+    Voix {
+        nom: if nom.is_empty() { SANS_NOM.into() } else { nom },
+        description: ligne(&voix.description, DESCRIPTION_MAX),
+        auteur: ligne(&voix.auteur, NOM_MAX),
+        icone: if icone_existe(&voix.icone) {
+            voix.icone
+        } else {
+            ICONE_PAR_DEFAUT.into()
+        },
+        categorie: Categorie::MesVoix,
+        ..voix
     }
 }
 
-mod fiches {
-    include!(concat!(env!("OUT_DIR"), "/voix.rs"));
+include!(concat!(env!("OUT_DIR"), "/icones.rs"));
+
+/// Vrai si l'icône est dans `assets/icones`.
+#[must_use]
+pub fn icone_existe(nom: &str) -> bool {
+    ICONES.contains(&nom)
 }
 
-/// Les voix livrées, rangées par catégorie puis par nom.
-pub fn livrees() -> Vec<Voix> {
-    let mut v: Vec<Voix> = fiches::TOUTES
-        .iter()
-        .map(|(id, j)| {
-            serde_json::from_str::<Fiche>(j)
-                .map_err(|e| e.to_string())
-                .and_then(|f| f.vers_voix(id))
-                .unwrap_or_else(|e| panic!("voix/{id}.json : {e}"))
-        })
-        .collect();
-    let rang = |c: &str| CATEGORIES.iter().position(|x| *x == c).unwrap_or(99);
-    v.sort_by(|a, b| (rang(&a.categorie), &a.nom).cmp(&(rang(&b.categorie), &b.nom)));
-    v
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
 
-/// Lit le catalogue de la communauté. Une voix illisible est ignorée, les autres restent.
-pub fn catalogue(j: &[u8]) -> Vec<Voix> {
-    let l: Vec<serde_json::Value> = serde_json::from_slice(j).unwrap_or_default();
-    l.into_iter()
-        .take(2000)
-        .filter_map(|x| {
-            let f: Fiche = serde_json::from_value(x).ok()?;
-            let id = slug(&f.id);
-            if id.is_empty() {
-                return None;
-            }
-            let mut v = f.vers_voix(&format!("c-{id}")).ok()?;
-            v.categorie = COMMUNAUTE.into();
-            Some(v)
-        })
-        .collect()
-}
-/// Nom simplifié, sûr comme nom de fichier.
-pub fn slug(s: &str) -> String {
-    let mut o = String::new();
-    for c in s.to_lowercase().chars() {
-        let c = match c {
-            'é' | 'è' | 'ê' | 'ë' => 'e',
-            'à' | 'â' | 'ä' => 'a',
-            'î' | 'ï' => 'i',
-            'ô' | 'ö' => 'o',
-            'û' | 'ù' | 'ü' => 'u',
-            'ç' => 'c',
-            c => c,
-        };
-        if c.is_ascii_alphanumeric() {
-            o.push(c)
-        } else if !o.ends_with('-') && !o.is_empty() {
-            o.push('-')
-        }
+    /// Le format de `reglages.json`, écrit en dur : ce test casse si on le change.
+    #[test]
+    fn le_format_des_reglages_ne_bouge_pas() {
+        let json = json!({ "id": "v1", "nom": "Ogre", "desc": "Il a faim", "cat": "Mes voix",
+            "icone": "ogre", "auteur": "quelquun", "r": { "n": [{ "m": "ogre" }] } });
+        let voix: Voix = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&voix).unwrap(), json);
     }
-    o.truncate(40);
-    o.trim_end_matches('-').into()
-}
 
-const PREFIXE: &str = "RVX2-";
-/// Code texte à coller dans Discord pour donner une voix à quelqu'un.
-pub fn vers_code(v: &Voix) -> String {
-    use base64::Engine;
-    use std::io::Write;
-    let j = serde_json::json!({ "nom": v.nom, "desc": v.description, "icone": v.icone, "auteur": v.auteur, "r": v.recette });
-    let mut z = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::best());
-    let _ = z.write_all(&serde_json::to_vec(&j).unwrap_or_default());
-    format!(
-        "{PREFIXE}{}",
-        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(z.finish().unwrap_or_default())
-    )
-}
-pub fn depuis_code(s: &str) -> Option<Voix> {
-    use base64::Engine;
-    use std::io::Read;
-    let s: String = s
-        .chars()
-        .filter(|c| !c.is_whitespace() && *c != '`')
-        .collect();
-    let brut = base64::engine::general_purpose::URL_SAFE_NO_PAD
-        .decode(
-            s.strip_prefix(PREFIXE)
-                .or_else(|| s.strip_prefix("RVX1-"))?,
-        )
-        .ok()?;
-    let mut j = Vec::new();
-    flate2::read::DeflateDecoder::new(&brut[..])
-        .take(65536)
-        .read_to_end(&mut j)
-        .ok()?;
-    serde_json::from_slice(&j).ok()
-}
-pub fn nettoyer(mut v: Voix) -> Voix {
-    v.nom = v.nom.chars().filter(|c| !c.is_control()).take(32).collect();
-    if v.nom.trim().is_empty() {
-        v.nom = "Sans nom".into()
+    #[test]
+    fn une_voix_de_la_version_0_2_se_relit() {
+        let json = json!({ "id": "v1", "nom": "Grave", "cat": "Mes voix", "icone": "anvil",
+            "p": { "hauteur": -4.0, "timbre": -1.5, "echo": 0.2 } });
+        let voix: Voix = serde_json::from_value(json).unwrap();
+        assert_eq!(
+            voix.recette.lignes(),
+            ["hauteur h=-4 t=-1.5", "echo f=0.2 d=250"]
+        );
     }
-    v.auteur = v
-        .auteur
-        .chars()
-        .filter(|c| !c.is_control())
-        .take(32)
-        .collect();
-    v.description = v
-        .description
-        .chars()
-        .filter(|c| !c.is_control())
-        .take(90)
-        .collect();
-    if v.icone.is_empty() {
-        v.icone = "magic-swirl".into()
+
+    #[test]
+    fn une_voix_vide_reste_utilisable() {
+        let voix: Voix = serde_json::from_str("{}").unwrap();
+        assert_eq!(voix, Voix::default());
+        assert!(icone_existe(ICONE_PAR_DEFAUT));
     }
-    v.categorie = MES_VOIX.into();
-    v
 }
