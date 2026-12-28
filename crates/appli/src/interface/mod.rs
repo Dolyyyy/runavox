@@ -6,6 +6,7 @@ mod cadrans;
 #[cfg(not(windows))]
 mod captures;
 mod composants;
+mod embleme;
 mod fenetres;
 mod fiche;
 mod icones;
@@ -16,7 +17,7 @@ mod rail;
 mod recherche;
 mod theme;
 
-pub use icones::{icone_appli, png};
+pub use embleme::{ico, icone_appli, logo};
 
 use crate::etat::Etat;
 use eframe::egui::{self, Color32, Frame, Margin, Panel, Ui};
