@@ -5,7 +5,7 @@ use eframe::egui::{
     Shape, Stroke, Ui, Vec2, pos2, vec2,
 };
 use runavox_moteur::genres::{Reglage, Unite};
-use std::f32::consts::{FRAC_PI_2, PI};
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 /// Un cadran part d'en bas à gauche et fait trois quarts de tour.
 const DEBUT: f32 = PI * 0.75;
@@ -33,6 +33,19 @@ fn arc_angles(peintre: &Painter, centre: Pos2, rayon: f32, de: f32, vers: f32, t
         .map(|angle| centre + rayon * Vec2::angled(angle))
         .collect();
     peintre.add(Shape::line(points, trait_));
+}
+
+/// Cercle qui se remplit depuis le haut, dans le sens des aiguilles d'une montre.
+pub fn anneau(peintre: &Painter, centre: Pos2, rayon: f32, part: f32, couleur: Color32) {
+    let plume = Stroke::new(2.0, couleur);
+    arc_angles(
+        peintre,
+        centre,
+        rayon,
+        -FRAC_PI_2,
+        TAU * part - FRAC_PI_2,
+        plume,
+    );
 }
 
 /// Symbole marche/arrêt.

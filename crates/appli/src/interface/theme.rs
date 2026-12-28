@@ -24,6 +24,7 @@ pub const PARCHEMIN: Color32 = Color32::from_rgb(0xf0, 0xe6, 0xd0);
 pub const GRIS: Color32 = Color32::from_rgb(0xa3, 0xa1, 0x9c);
 pub const ARGENT: Color32 = Color32::from_rgb(0xb8, 0xb4, 0xaa);
 pub const ROUGE: Color32 = Color32::from_rgb(0xe0, 0x7a, 0x6a);
+pub const ROUGE_CLAIR: Color32 = Color32::from_rgb(0xee, 0x92, 0x84);
 pub const VERT: Color32 = Color32::from_rgb(0x82, 0xc0, 0x94);
 pub const BLEU: Color32 = Color32::from_rgb(0x8c, 0xb8, 0xe0);
 pub const CUIVRE: Color32 = Color32::from_rgb(0xe3, 0x9a, 0x7c);

@@ -23,6 +23,7 @@ use eframe::egui::{self, Color32, Frame, Margin, Panel, Ui};
 use fenetres::Fenetre;
 use icones::Icones;
 use labo::Labo;
+use lecteur::Lecteur;
 use pages::{PageBruitages, PageVoix};
 use std::{
     sync::{Arc, atomic::Ordering::Relaxed},
@@ -68,6 +69,7 @@ pub struct App {
     voix: PageVoix,
     bruitages: PageBruitages,
     labo: Labo,
+    lecteur: Lecteur,
     #[cfg(not(windows))]
     captures: Option<captures::Captures>,
 }
@@ -88,6 +90,7 @@ impl App {
             voix: PageVoix::default(),
             bruitages: PageBruitages::default(),
             labo: Labo::default(),
+            lecteur: Lecteur::default(),
             #[cfg(not(windows))]
             captures: captures::Captures::demandees(),
         }
@@ -95,11 +98,12 @@ impl App {
 
     fn panneaux(&mut self, ui: &mut Ui) {
         let contexte = &mut self.contexte;
-        fixe(Panel::left("rail"), 212.0, theme::PANNEAU, Margin::same(14))
-            .show(ui, |ui| rail::afficher(ui, contexte));
+        // La barre d'abord : elle prend toute la largeur, sous le rail.
         let marge = Margin::symmetric(14, 10);
         fixe(Panel::bottom("barre"), 66.0, theme::PANNEAU, marge)
-            .show(ui, |ui| barre::afficher(ui, contexte));
+            .show(ui, |ui| barre::afficher(ui, contexte, &mut self.lecteur));
+        fixe(Panel::left("rail"), 212.0, theme::PANNEAU, Margin::same(14))
+            .show(ui, |ui| rail::afficher(ui, contexte));
         match contexte.page {
             Page::Voix => {
                 fixe(Panel::right("fiche"), 276.0, theme::FICHE, Margin::same(18))

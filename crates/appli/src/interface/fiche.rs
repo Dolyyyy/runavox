@@ -5,6 +5,7 @@ use super::{
     composants::{Bouton, carre},
     fenetres::{Cible, Fenetre},
     icones,
+    lecteur::ecoute,
     pages::raccourci,
     theme::{GRIS, couleur_categorie, gras, titre, voile},
 };
@@ -34,7 +35,9 @@ pub fn afficher(ui: &mut Ui, contexte: &mut Contexte) {
         let couleur = couleur_categorie(&voix.categorie);
         medaillon(ui, contexte, &voix, couleur);
         presenter(ui, &voix, couleur);
-        ui.add_space(8.0);
+        ui.add_space(6.0);
+        ui.vertical_centered(|ui| ecoute::bouton(ui, contexte));
+        ui.add_space(6.0);
         regler(ui, contexte, &voix);
         ui.add_space(6.0);
         ui.label(RichText::new("Raccourci").color(GRIS));
@@ -78,6 +81,7 @@ fn regler(ui: &mut Ui, contexte: &Contexte, voix: &Voix) {
     curseur(ui, &VOLUME, &mut recette.gain, 0.0);
     if recette != voix.recette {
         contexte.etat.retoucher(recette);
+        ecoute::faire_entendre(&contexte.etat);
     }
 }
 
@@ -102,9 +106,7 @@ fn actions(ui: &mut Ui, contexte: &mut Contexte, voix: &Voix) {
     let retouchee = contexte.etat.r().reglees.contains_key(&voix.id);
     let icones = &contexte.icones;
     let bouton = |ui: &mut Ui, texte| Bouton::new(texte).afficher(ui, icones);
-    let labo = Bouton::new("Ouvrir dans le Labo")
-        .icone(icones::CHAUDRON)
-        .important();
+    let labo = Bouton::new("Ouvrir dans le Labo").icone(icones::CHAUDRON);
     if labo.afficher(ui, icones).clicked() {
         contexte.page = Page::Labo;
     }

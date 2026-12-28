@@ -3,8 +3,10 @@ use crate::{
     etat::Action,
     interface::{
         Contexte,
+        cadrans::anneau,
         composants::{Bouton, carre, champ_recherche, etoile, puce},
         fenetres::Fenetre,
+        lecteur::ecoute::Suivi,
         recherche::Filtre,
         theme::{CARTE, CARTE_CLAIRE, GRIS, OR, PARCHEMIN, couleur_categorie, gras, voile},
     },
@@ -56,6 +58,9 @@ impl PageVoix {
             let hasard = Bouton::new("Au hasard").afficher(ui, &contexte.icones);
             if hasard.clicked() {
                 contexte.etat.faire(&Action::Hasard, true);
+                if contexte.etat.r().phrase_auto {
+                    contexte.etat.jouer_phrase();
+                }
             }
             champ_recherche(ui, &mut self.recherche, "Chercher une voix", 190.0);
         });
@@ -152,6 +157,10 @@ fn peindre_carte(ui: &Ui, contexte: &Contexte, voix: &Voix, cadre: Rect, reponse
     }
     let centre = pos2(cadre.center().x, cadre.top() + 60.0);
     halo(ui, centre, vif, couleur);
+    let suivi = Suivi::lire(&contexte.etat);
+    if choisie && suivi.joue() {
+        anneau(peintre, centre, 41.0, suivi.avancement(), couleur);
+    }
     contexte.icones.peindre(
         peintre,
         &voix.icone,

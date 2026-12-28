@@ -6,7 +6,7 @@ use super::{
     },
 };
 use eframe::egui::{
-    self, Align, Color32, CursorIcon, Frame, Layout, Margin, Painter, Pos2, Rect, Response,
+    self, Align, Color32, CursorIcon, Frame, Id, Layout, Margin, Painter, Pos2, Rect, Response,
     RichText, Sense, Shape, Stroke, TextEdit, Ui, Vec2, pos2, vec2,
 };
 use runavox_moteur::unites::Decibels;
@@ -66,6 +66,34 @@ impl<'a> Bouton<'a> {
         peintre.galley_with_override_text_color(coin, texte, encre);
         reponse
     }
+}
+
+/// Disque cliquable posé à un endroit précis, avec ses couleurs au repos et au survol. À
+/// l'appelant de peindre son symbole.
+pub fn disque(
+    ui: &Ui,
+    peintre: &Painter,
+    id: Id,
+    centre: Pos2,
+    rayon: f32,
+    (repos, survol): (Color32, Color32),
+) -> Response {
+    let reponse = ui
+        .interact(carre(centre, rayon * 2.0), id, Sense::click())
+        .on_hover_cursor(CursorIcon::PointingHand);
+    let vif = ui.ctx().animate_bool(id, reponse.hovered());
+    peintre.circle_filled(centre, rayon + vif, repos.lerp_to_gamma(survol, vif));
+    reponse
+}
+
+pub fn symbole_lecture(peintre: &Painter, centre: Pos2, rayon: f32, couleur: Color32) {
+    let sommets = [vec2(-0.6, -0.95), vec2(1.0, 0.0), vec2(-0.6, 0.95)];
+    let points = sommets.map(|sommet| centre + sommet * rayon).to_vec();
+    peintre.add(Shape::convex_polygon(points, couleur, Stroke::NONE));
+}
+
+pub fn symbole_arret(peintre: &Painter, centre: Pos2, rayon: f32, couleur: Color32) {
+    peintre.rect_filled(carre(centre, rayon * 2.0), 2.0, couleur);
 }
 
 /// Interrupteur de la barre du bas : icône, nom et bascule.

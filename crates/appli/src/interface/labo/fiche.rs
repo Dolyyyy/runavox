@@ -7,6 +7,7 @@ use crate::{
         composants::{Bouton, carre},
         fenetres::Fenetre,
         fiche::VOLUME,
+        lecteur::ecoute,
         theme::{
             CARTE_CLAIRE, GRIS, OR, PARCHEMIN, TRAIT, couleur_categorie, gras, texte, titre, voile,
         },
@@ -126,6 +127,8 @@ fn effet(ui: &mut Ui, contexte: &Contexte, i: usize, noeud: &mut Noeud) -> Optio
         rayon: 40.0,
     }
     .afficher(ui, contexte);
+    ui.vertical_centered(|ui| ecoute::bouton(ui, contexte));
+    ui.add_space(6.0);
     ui.push_id(("effet", i, modele.id), |ui| regler(ui, noeud));
     ui.add_space(8.0);
     let demande = ui
@@ -175,12 +178,14 @@ fn fiche_voix(ui: &mut Ui, contexte: &mut Contexte, voix: &Voix, recette: &mut R
         rayon: 48.0,
     }
     .afficher(ui, contexte);
+    ui.vertical_centered(|ui| ecoute::bouton(ui, contexte));
+    ui.add_space(6.0);
     curseur(ui, &VOLUME_DE_LA_VOIX, &mut recette.gain, 0.0);
     ui.add_space(8.0);
     for conseil in [
         "Tourne une pastille pour la régler, clique dessus pour tout voir.",
         "Le « + » ajoute un effet à cet endroit.",
-        "Active « M'écouter » en bas pour t'entendre en direct.",
+        "Enregistre une phrase en bas : chaque réglage s'entend tout de suite.",
     ] {
         ui.label(RichText::new(conseil).color(GRIS));
     }

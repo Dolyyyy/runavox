@@ -21,6 +21,7 @@ icones! {
     ANNULER = "anticlockwise-rotation"
     CHAUDRON = "cauldron"
     CORBEILLE = "trash-can"
+    CURSEURS = "settings-knobs"
     DE = "perspective-dice-six-faces-random"
     ENREGISTRER = "save"
     ENGRENAGES = "gears"

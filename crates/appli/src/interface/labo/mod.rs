@@ -13,6 +13,7 @@ use super::{
     composants::Bouton,
     fenetres::Fenetre,
     icones,
+    lecteur::ecoute,
     theme::{BLEU, CUIVRE, OR, ROSE, TURQUOISE, VERT, VIOLET, couleur_categorie, texte, titre},
 };
 use crate::{
@@ -179,6 +180,7 @@ impl Labo {
         let heure = ui.input(|entrees| entrees.time);
         self.historique.noter(avant, &apres, heure);
         contexte.etat.retoucher(apres);
+        ecoute::faire_entendre(&contexte.etat);
     }
 
     fn revenir(&mut self, contexte: &Contexte, refaire: bool) {
@@ -191,6 +193,7 @@ impl Labo {
         if let Some(recette) = voulue {
             self.selection = None;
             contexte.etat.retoucher(recette);
+            ecoute::faire_entendre(&contexte.etat);
         }
     }
 
