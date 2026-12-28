@@ -10,6 +10,8 @@ use super::{
 };
 use crate::unites::{FREQUENCE, Hertz, Millisecondes, Part};
 
+/// Ce qu'un lieu renvoie des consonnes : assez pour rester clair, sans crépiter.
+const AIGUS_PERMIS: Part = Part(0.16);
 const ECHOS: usize = 16;
 /// Durées des échos, en secondes. Sans rapport simple entre elles, sinon la salle sonne creux. Moins
 /// nombreux, on entendrait leurs notes : une petite salle sonnerait comme un tuyau.
@@ -82,7 +84,7 @@ pub(super) struct Reverberation {
 impl Reverberation {
     pub fn new(lieu: &Lieu) -> Self {
         Self {
-            douceur: Douceur::default(),
+            douceur: Douceur::new(AIGUS_PERMIS),
             nuage: Diffusion::new(NUAGE, ETIREMENT_MAX, 0x5EED_1A4E),
             echos: DUREES.map(|d| LigneRetard::new((d * ETIREMENT_MAX * FREQUENCE) as usize + 64)),
             etouffes: [0.0; ECHOS],

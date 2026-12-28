@@ -13,7 +13,7 @@ use super::{
 };
 use crate::{
     genres::reglages,
-    unites::{Decibels, FREQUENCE, Hertz, Millisecondes},
+    unites::{Decibels, FREQUENCE, Hertz, Millisecondes, Part},
 };
 use std::f32::consts::{FRAC_1_SQRT_2, PI, TAU};
 
@@ -27,6 +27,8 @@ const ETENDUE: f32 = 9.0;
 /// Air ajouté quand la couleur est au bout, côté cristallin.
 const AIR: Hertz = Hertz(6000.0);
 const AIR_MAX: Decibels = Decibels(9.0);
+/// L'esprit chante les voyelles et laisse les consonnes à la voix.
+const AIGUS_PERMIS: Part = Part(0.06);
 /// Plus forte baisse pendant qu'on parle. L'esprit remonte dans les pauses : c'est là qu'il donne
 /// le frisson, et sinon ses syllabes couvrent les nôtres.
 const EFFACEMENT_MAX: Decibels = Decibels(-18.0);
@@ -151,7 +153,7 @@ impl Effet for Inverse {
             coupe_graves,
             voiles: Default::default(),
             air: Biquad::default(),
-            douceur: Douceur::default(),
+            douceur: Douceur::new(AIGUS_PERMIS),
             effacement: Effacement::new(EFFACEMENT_MAX),
         };
         effet.regler(reglages);
