@@ -1,0 +1,18 @@
+{
+  "nom": "Dame blanche",
+  "categorie": "Esprits",
+  "description": "Triste et cristalline",
+  "icone": "haunting",
+  "auteur": "Runavox",
+  "volume": 5.7,
+  "effets": [
+    "dame h=7 t=2.2 e=0.8",
+    "souffle f=0.18",
+    "tremble f=0.5 v=3.5",
+    "filtre h=12000 b=250",
+    "choeur f=0.3",
+    "cathedrale f=0.55",
+    "r-plainte f=0.25 h=9",
+    "f-vent f=0.14"
+  ]
+}

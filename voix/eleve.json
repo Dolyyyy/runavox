@@ -1,0 +1,13 @@
+{
+  "nom": "Jeune élève",
+  "categorie": "Sorciers",
+  "description": "Plus jeune de quelques années",
+  "icone": "pointy-hat",
+  "auteur": "Runavox",
+  "volume": -2.2,
+  "effets": [
+    "enfant h=8 t=3.2 e=1.25",
+    "cinema f=0.35",
+    "egal g=-2 a=2"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "nom": "Voix amplifiée",
+  "categorie": "Objets enchantés",
+  "description": "Le sort qui porte la voix dans tout le stade",
+  "icone": "sound-waves",
+  "auteur": "Runavox",
+  "volume": -0.2,
+  "effets": [
+    "cinema f=0.95",
+    "egal g=2 m=2 p=2",
+    "sature f=0.1 t=9000",
+    "montagne f=0.3 d=290 r=0.3",
+    "cathedrale f=0.34"
+  ]
+}

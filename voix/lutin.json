@@ -1,0 +1,15 @@
+{
+  "nom": "Lutin",
+  "categorie": "Créatures",
+  "description": "Minuscule et surexcitée",
+  "icone": "fairy",
+  "auteur": "Runavox",
+  "volume": -3.4,
+  "effets": [
+    "lutin",
+    "frisson f=0.45",
+    "choeur f=0.25",
+    "cinema f=0.4",
+    "ricochet f=0.14"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "nom": "Gobelin",
+  "categorie": "Créatures",
+  "description": "Nasillarde, rusée, qui grogne entre ses dents",
+  "icone": "goblin-head",
+  "auteur": "Runavox",
+  "volume": -1.3,
+  "effets": [
+    "gnome h=5 t=3.6 e=1.6",
+    "rauque f=0.5",
+    "nez f=6 n=1500",
+    "cinema f=0.5",
+    "egal g=-3 a=-2",
+    "r-grogne s=Gnome f=0.18 h=2 d=0.5"
+  ]
+}

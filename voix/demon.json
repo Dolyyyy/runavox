@@ -1,0 +1,19 @@
+{
+  "nom": "Démon",
+  "categorie": "Créatures",
+  "description": "Une gorge en feu, avec quelque chose en dessous",
+  "icone": "daemon-skull",
+  "auteur": "Runavox",
+  "volume": -2.8,
+  "effets": [
+    "geant h=-6 t=-3.6 e=1.15",
+    "octave f=0.35 h=-12 t=-1 r=0",
+    "rauque f=0.5",
+    "b-monstre f=0.45 h=-5 a=0.9",
+    "enfer f=0.12",
+    "cinema f=0.8 c=0.4",
+    "egal g=3 b=-2 p=5 a=2",
+    "cachot f=0.12",
+    "r-grogne f=0.35 h=-6"
+  ]
+}

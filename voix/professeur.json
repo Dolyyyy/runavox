@@ -1,0 +1,14 @@
+{
+  "nom": "Professeur sévère",
+  "categorie": "Sorciers",
+  "description": "Posée, nette, qui ne plaisante pas",
+  "icone": "spell-book",
+  "auteur": "Runavox",
+  "volume": -2.2,
+  "effets": [
+    "seigneur h=-1.8 t=-0.9 e=0.8",
+    "cinema f=0.6",
+    "egal g=1 m=2 p=3",
+    "couloir f=0.12"
+  ]
+}

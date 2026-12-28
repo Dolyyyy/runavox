@@ -1,0 +1,16 @@
+{
+  "nom": "Par la cheminée",
+  "categorie": "Objets enchantés",
+  "description": "Une tête dans les flammes",
+  "icone": "fireplace",
+  "auteur": "Runavox",
+  "volume": -1.4,
+  "effets": [
+    "filtre h=3800 b=90",
+    "battement f=0.2 v=7",
+    "tuyau f=0.3 n=90",
+    "cinema f=0.6",
+    "placard f=0.35 t=0.25",
+    "f-feu f=0.55"
+  ]
+}

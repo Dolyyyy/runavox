@@ -1,0 +1,17 @@
+{
+  "nom": "Sorcière des marais",
+  "categorie": "Sorciers",
+  "description": "Son chaudron bout, sa gorge gargouille",
+  "icone": "witch-flight",
+  "auteur": "Runavox",
+  "volume": -1.3,
+  "effets": [
+    "sorciere h=4 t=0.5",
+    "rauque f=0.6",
+    "b-vase f=0.35",
+    "nez f=5 n=1300",
+    "cinema f=0.6",
+    "grotte f=0.3",
+    "f-chaudron f=0.28"
+  ]
+}

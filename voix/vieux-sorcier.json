@@ -1,0 +1,17 @@
+{
+  "nom": "Vieux sorcier",
+  "categorie": "Sorciers",
+  "description": "Grave, un peu cassée, pleine de sagesse",
+  "icone": "wizard-face",
+  "auteur": "Runavox",
+  "volume": -3.0,
+  "effets": [
+    "vieillard h=-1.5 t=-1.3 e=1.25",
+    "tremble f=0.28 v=4.7",
+    "rauque f=0.22",
+    "cinema f=0.5",
+    "egal g=2 b=1 p=2",
+    "salle f=0.16 t=0.45",
+    "r-souffle f=0.25 d=0.9"
+  ]
+}

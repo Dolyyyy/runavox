@@ -1,0 +1,16 @@
+{
+  "nom": "Voix des cieux",
+  "categorie": "Narration",
+  "description": "Tombe d'en haut, immense",
+  "icone": "angel-outfit",
+  "auteur": "Runavox",
+  "volume": -1.4,
+  "effets": [
+    "seigneur h=-2 t=-1 e=0.9",
+    "ange f=0.2",
+    "octave f=0.3",
+    "choeur f=0.4",
+    "cinema f=0.7",
+    "au-dela f=0.55"
+  ]
+}

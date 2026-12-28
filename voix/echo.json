@@ -1,0 +1,12 @@
+{
+  "nom": "Écho de montagne",
+  "categorie": "Classiques",
+  "description": "Se répète au loin",
+  "icone": "mountains",
+  "auteur": "Runavox",
+  "volume": -1.1,
+  "effets": [
+    "montagne f=0.55",
+    "salle f=0.15 t=0.8"
+  ]
+}

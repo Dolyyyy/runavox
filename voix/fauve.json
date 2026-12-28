@@ -1,0 +1,16 @@
+{
+  "nom": "Homme-fauve",
+  "categorie": "Créatures",
+  "description": "Feule plus qu'il ne parle",
+  "icone": "lion",
+  "auteur": "Runavox",
+  "volume": -1.1,
+  "effets": [
+    "ogre h=-2.5 t=-1.8 e=1.2",
+    "rauque f=0.6",
+    "b-fauve f=0.5 a=0.95 v=0.8",
+    "cinema f=0.8",
+    "egal b=-1 p=3",
+    "r-fauve f=0.4"
+  ]
+}

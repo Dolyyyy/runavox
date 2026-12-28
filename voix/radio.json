@@ -1,0 +1,15 @@
+{
+  "nom": "Radio sorcière",
+  "categorie": "Objets enchantés",
+  "description": "Vieux poste qui grésille",
+  "icone": "radio-tower",
+  "auteur": "Runavox",
+  "volume": 2.6,
+  "effets": [
+    "cinema f=0.9",
+    "radio",
+    "sature f=0.3 t=4000",
+    "abime f=0.05",
+    "f-radio f=0.35"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "nom": "Souvenir ancien",
+  "categorie": "Esprits",
+  "description": "Comme rappelée d'un autre temps",
+  "icone": "cloud-ring",
+  "auteur": "Runavox",
+  "volume": -0.6,
+  "effets": [
+    "filtre h=4200 b=300",
+    "tourbillon f=0.25",
+    "choeur f=0.5",
+    "cinema f=0.5",
+    "montagne f=0.25 d=420",
+    "au-dela f=0.5",
+    "f-magie f=0.18"
+  ]
+}

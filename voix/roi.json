@@ -1,0 +1,17 @@
+{
+  "nom": "Vieux roi",
+  "categorie": "Narration",
+  "description": "Lourde, fatiguée, dans la salle du trône",
+  "icone": "king",
+  "auteur": "Runavox",
+  "volume": -2.1,
+  "effets": [
+    "vieillard h=-4 t=-2 e=0.9",
+    "rauque f=0.28",
+    "tremble f=0.2 v=4",
+    "cinema f=0.75",
+    "egal g=4 p=1",
+    "cathedrale f=0.28 t=0.82",
+    "r-souffle f=0.35 h=-3"
+  ]
+}

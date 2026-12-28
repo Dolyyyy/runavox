@@ -1,0 +1,18 @@
+{
+  "nom": "Miroir enchanté",
+  "categorie": "Objets enchantés",
+  "description": "Lisse, froide, dédoublée",
+  "icone": "mirror-mirror",
+  "auteur": "Runavox",
+  "volume": -2.6,
+  "effets": [
+    "hauteur h=1 t=0.8 e=0.6",
+    "double f=0.6 h=0.15 t=0.3 r=28",
+    "cristal f=0.1",
+    "choeur f=0.6",
+    "cinema f=0.5",
+    "brillant",
+    "bain f=0.32",
+    "f-magie f=0.14"
+  ]
+}

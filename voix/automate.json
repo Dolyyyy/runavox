@@ -1,0 +1,15 @@
+{
+  "nom": "Automate",
+  "categorie": "Classiques",
+  "description": "Sur une seule note, métallique",
+  "icone": "robot-golem",
+  "auteur": "Runavox",
+  "volume": -1.3,
+  "effets": [
+    "note",
+    "metal f=0.25 n=55",
+    "abime f=0.12",
+    "cinema f=0.6",
+    "egal m=3"
+  ]
+}

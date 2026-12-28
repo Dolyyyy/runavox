@@ -1,0 +1,17 @@
+{
+  "nom": "Peuple de l'eau",
+  "categorie": "Créatures",
+  "description": "Chantante, sous la surface du lac",
+  "icone": "mermaid",
+  "auteur": "Runavox",
+  "volume": 3.1,
+  "effets": [
+    "hauteur h=5 t=1.2 a=1",
+    "tremble f=0.6 v=3.2",
+    "chant f=0.7 k=Ré",
+    "choeur f=0.7",
+    "filtre h=2400 b=80",
+    "cathedrale f=0.4",
+    "f-riviere f=0.16"
+  ]
+}

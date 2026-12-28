@@ -1,0 +1,12 @@
+{
+  "nom": "Grave",
+  "categorie": "Classiques",
+  "description": "Plus grave, simplement",
+  "icone": "anvil",
+  "auteur": "Runavox",
+  "volume": -2.6,
+  "effets": [
+    "grave h=-5 t=-1.8",
+    "cinema f=0.4"
+  ]
+}

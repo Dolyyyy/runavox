@@ -1,0 +1,13 @@
+{
+  "nom": "Murmure",
+  "categorie": "Classiques",
+  "description": "Chuchote à ta place",
+  "icone": "sharp-lips",
+  "auteur": "Runavox",
+  "volume": -0.5,
+  "effets": [
+    "murmure",
+    "cinema f=0.7",
+    "egal g=-4 a=3"
+  ]
+}

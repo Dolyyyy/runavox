@@ -1,0 +1,13 @@
+{
+  "nom": "Téléphone",
+  "categorie": "Classiques",
+  "description": "Petit haut-parleur",
+  "icone": "phone",
+  "auteur": "Runavox",
+  "volume": 5.9,
+  "effets": [
+    "cinema f=0.7",
+    "filtre h=3100 b=500",
+    "sature f=0.2 t=3500"
+  ]
+}

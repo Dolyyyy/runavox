@@ -1,0 +1,13 @@
+{
+  "nom": "Voix de femme",
+  "categorie": "Sorciers",
+  "description": "Marche même avec une voix grave au départ",
+  "icone": "female",
+  "auteur": "Runavox",
+  "volume": -2.0,
+  "effets": [
+    "dame",
+    "cinema f=0.35",
+    "egal g=-3 p=1 a=2"
+  ]
+}

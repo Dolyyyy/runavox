@@ -1,0 +1,17 @@
+{
+  "nom": "Seigneur noir",
+  "categorie": "Sorciers",
+  "description": "Froide, sifflante, presque murmurée",
+  "icone": "cowled",
+  "auteur": "Runavox",
+  "volume": -1.6,
+  "effets": [
+    "spectral",
+    "souffle f=0.35",
+    "double f=0.25 h=-7 t=-1 r=15",
+    "cinema f=0.65",
+    "dents f=6",
+    "grotte f=0.28",
+    "r-souffle f=0.35 d=1.6"
+  ]
+}

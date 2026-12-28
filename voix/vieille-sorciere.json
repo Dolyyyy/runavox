@@ -1,0 +1,16 @@
+{
+  "nom": "Vieille sorcière",
+  "categorie": "Sorciers",
+  "description": "Aigre et chevrotante",
+  "icone": "witch-face",
+  "auteur": "Runavox",
+  "volume": -2.0,
+  "effets": [
+    "sorciere",
+    "tremble f=0.6 v=6.3",
+    "rauque f=0.45",
+    "nez f=7 n=1500",
+    "cinema f=0.5",
+    "salle f=0.12 t=0.3"
+  ]
+}

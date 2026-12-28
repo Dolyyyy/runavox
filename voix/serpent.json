@@ -1,0 +1,18 @@
+{
+  "nom": "Langue de serpent",
+  "categorie": "Créatures",
+  "description": "Que du souffle et des sifflements",
+  "icone": "snake-tongue",
+  "auteur": "Runavox",
+  "volume": -0.8,
+  "effets": [
+    "murmure f=0.95",
+    "hauteur t=1",
+    "b-souffle f=0.5 v=1",
+    "dents f=12",
+    "cinema f=0.55",
+    "battement f=0.25 v=11",
+    "ricochet f=0.15",
+    "grotte f=0.2"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "nom": "Sorcier masqué",
+  "categorie": "Sorciers",
+  "description": "Respire fort derrière un masque de métal",
+  "icone": "visored-helm",
+  "auteur": "Runavox",
+  "volume": -1.0,
+  "effets": [
+    "hauteur h=-2.5 t=-1.2 e=0.7 a=0.5",
+    "armure f=0.45 n=210",
+    "filtre h=4200 b=150",
+    "sature f=0.15",
+    "cinema f=0.7",
+    "placard f=0.2",
+    "r-souffle f=0.6 h=-5 d=1.7"
+  ]
+}

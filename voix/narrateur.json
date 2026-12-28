@@ -1,0 +1,14 @@
+{
+  "nom": "Grand narrateur",
+  "categorie": "Narration",
+  "description": "Ample et chaude, pour ouvrir un spectacle",
+  "icone": "scroll-unfurled",
+  "auteur": "Runavox",
+  "volume": -2.8,
+  "effets": [
+    "seigneur h=-2.5 t=-1.6 e=1.15",
+    "cinema f=0.8 c=0.5",
+    "egal g=4 b=1 m=-2 p=2 a=3",
+    "grande-salle f=0.2"
+  ]
+}

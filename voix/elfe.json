@@ -1,0 +1,15 @@
+{
+  "nom": "Elfe de maison",
+  "categorie": "Créatures",
+  "description": "Toute petite et tremblante",
+  "icone": "elf-ear",
+  "auteur": "Runavox",
+  "volume": -1.9,
+  "effets": [
+    "elfe",
+    "frisson f=0.4 v=7",
+    "cinema f=0.4",
+    "egal g=-3 a=2",
+    "placard f=0.15"
+  ]
+}

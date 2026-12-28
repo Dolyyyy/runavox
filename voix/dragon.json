@@ -1,0 +1,17 @@
+{
+  "nom": "Dragon",
+  "categorie": "Créatures",
+  "description": "Immense, brûlante, qui fait trembler",
+  "icone": "dragon-head",
+  "auteur": "Runavox",
+  "volume": -3.5,
+  "effets": [
+    "geant h=-7 t=-4.8 e=0.9",
+    "rauque f=0.35",
+    "b-dragon f=0.5 h=-3 a=0.85",
+    "cinema f=0.85 c=0.4",
+    "egal g=3 b=-3 p=6 a=3",
+    "grotte f=0.14",
+    "r-grogne s=Dragon f=0.45 d=2.2"
+  ]
+}

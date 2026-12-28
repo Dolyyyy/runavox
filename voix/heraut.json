@@ -1,0 +1,16 @@
+{
+  "nom": "Héraut",
+  "categorie": "Narration",
+  "description": "Porte à travers une cour de château",
+  "icone": "trumpet-flag",
+  "auteur": "Runavox",
+  "volume": -0.7,
+  "effets": [
+    "expression e=1.4",
+    "cinema f=0.75",
+    "egal g=-2 m=4 p=4",
+    "sature f=0.1 t=9000",
+    "ricochet f=0.25 d=210 r=0.25",
+    "grande-salle f=0.25"
+  ]
+}

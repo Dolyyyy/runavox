@@ -1,0 +1,11 @@
+{
+  "nom": "Ballon d'hélium",
+  "categorie": "Classiques",
+  "description": "Pour rire",
+  "icone": "balloons",
+  "auteur": "Runavox",
+  "volume": 0.3,
+  "effets": [
+    "hauteur h=8 t=8 e=1.3"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "nom": "Voix d'homme",
+  "categorie": "Sorciers",
+  "description": "Marche même avec une voix aiguë au départ",
+  "icone": "male",
+  "auteur": "Runavox",
+  "volume": -2.5,
+  "effets": [
+    "adulte",
+    "cinema f=0.35"
+  ]
+}

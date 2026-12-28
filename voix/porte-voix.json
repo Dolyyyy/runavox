@@ -1,0 +1,15 @@
+{
+  "nom": "Porte-voix",
+  "categorie": "Classiques",
+  "description": "Un mégaphone qui sature",
+  "icone": "megaphone",
+  "auteur": "Runavox",
+  "volume": -2.0,
+  "effets": [
+    "cinema f=0.9",
+    "filtre h=4200 b=450",
+    "sature f=0.55 t=4500",
+    "nez f=6 n=1600",
+    "ricochet f=0.12 r=0.2"
+  ]
+}

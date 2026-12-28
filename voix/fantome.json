@@ -1,0 +1,19 @@
+{
+  "nom": "Fantôme",
+  "categorie": "Esprits",
+  "description": "Lointaine, qui flotte",
+  "icone": "ghost",
+  "auteur": "Runavox",
+  "volume": 5.8,
+  "effets": [
+    "spectral t=0 e=0.8",
+    "souffle f=0.2",
+    "tremble f=0.4 v=3",
+    "b-spectre f=0.35",
+    "filtre h=9000 b=220",
+    "choeur f=0.4",
+    "echo f=0.2 d=320",
+    "au-dela f=0.4",
+    "r-plainte f=0.25"
+  ]
+}

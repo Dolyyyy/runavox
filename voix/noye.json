@@ -1,0 +1,15 @@
+{
+  "nom": "Sous l'eau",
+  "categorie": "Classiques",
+  "description": "La tête dans le lac",
+  "icone": "drowning",
+  "auteur": "Runavox",
+  "volume": -1.6,
+  "effets": [
+    "sous-leau",
+    "choeur f=0.9",
+    "battement f=0.2 v=2.2",
+    "cinema f=0.5",
+    "f-riviere f=0.2"
+  ]
+}

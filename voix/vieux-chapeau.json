@@ -1,0 +1,16 @@
+{
+  "nom": "Vieux chapeau",
+  "categorie": "Objets enchantés",
+  "description": "Râpeuse et malicieuse, dans du vieux cuir",
+  "icone": "hood",
+  "auteur": "Runavox",
+  "volume": -1.2,
+  "effets": [
+    "vieillard h=-3 t=-1 e=1.5",
+    "rauque f=0.5",
+    "nez f=5 n=700",
+    "filtre h=6000 b=90",
+    "cinema f=0.65",
+    "placard f=0.3"
+  ]
+}

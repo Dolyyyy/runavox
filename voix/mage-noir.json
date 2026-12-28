@@ -1,0 +1,16 @@
+{
+  "nom": "Mage noir",
+  "categorie": "Sorciers",
+  "description": "Basse, avec des plaintes dans son ombre",
+  "icone": "hooded-figure",
+  "auteur": "Runavox",
+  "volume": -2.4,
+  "effets": [
+    "seigneur h=-4.5 t=-2.2 e=0.75",
+    "octave f=0.35",
+    "b-spectre f=0.25",
+    "cinema f=0.65",
+    "egal g=3 p=2 a=2",
+    "cachot f=0.3"
+  ]
+}

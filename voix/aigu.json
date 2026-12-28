@@ -1,0 +1,12 @@
+{
+  "nom": "Aigu",
+  "categorie": "Classiques",
+  "description": "Plus aigu, simplement",
+  "icone": "feather",
+  "auteur": "Runavox",
+  "volume": -2.8,
+  "effets": [
+    "aigu h=5 t=1.8",
+    "cinema f=0.4"
+  ]
+}

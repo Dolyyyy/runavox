@@ -1,0 +1,17 @@
+{
+  "nom": "Gargouille",
+  "categorie": "Créatures",
+  "description": "De la pierre qui parle",
+  "icone": "gargoyle",
+  "auteur": "Runavox",
+  "volume": -2.0,
+  "effets": [
+    "ogre h=-5 t=-2.2 e=0.6",
+    "rauque f=0.6",
+    "tuyau f=0.18 n=115",
+    "sature f=0.12 t=6500",
+    "cinema f=0.7",
+    "egal g=2 p=4",
+    "escalier f=0.14"
+  ]
+}
