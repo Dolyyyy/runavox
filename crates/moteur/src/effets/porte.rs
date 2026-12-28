@@ -3,9 +3,13 @@ use crate::unites::Decibels;
 
 /// La porte reste ouverte 200 ms après le dernier son, pour ne pas manger les fins de mots.
 const TENUE: u32 = 9600;
+/// Vitesse à laquelle la porte apprend le décalage continu du micro. Il n'est pas un son : compté
+/// comme tel, il la garderait toujours ouverte.
+const APPRENTISSAGE: f32 = 0.0005;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Porte {
+    decalage: f32,
     volume: f32,
     ouverture: f32,
     tenue: u32,
@@ -19,7 +23,8 @@ impl Porte {
     }
 
     pub fn tic(&mut self, x: f32, seuil: impl Into<Decibels>) -> f32 {
-        self.volume = x.abs().max(self.volume * 0.9995);
+        self.decalage += APPRENTISSAGE * (x - self.decalage);
+        self.volume = (x - self.decalage).abs().max(self.volume * 0.9995);
         self.tenue = if self.volume > seuil.into().gain() {
             TENUE
         } else {
@@ -55,6 +60,13 @@ mod tests {
         assert!(reste(&mut porte, 0.001) < 0.01);
         assert!(reste(&mut porte, 0.1) > 0.99);
         assert!(reste(&mut porte, 0.001) < 0.01);
+    }
+
+    #[test]
+    fn un_micro_decale_ne_garde_pas_la_porte_ouverte() {
+        let mut porte = Porte::new();
+        let sortie = (0..96_000).map(|_| porte.tic(0.1, -50.0)).last();
+        assert!(sortie.unwrap().abs() < 1e-3, "{sortie:?}");
     }
 
     #[test]
