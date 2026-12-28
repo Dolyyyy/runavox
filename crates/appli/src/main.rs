@@ -5,12 +5,13 @@ mod coeur;
 mod commandes;
 mod communaute;
 mod etat;
+mod interface;
 mod maj;
 mod phrase;
 mod reseau;
 mod touches;
-mod ui;
 use eframe::egui;
+use interface as ui;
 use runavox_moteur::{ancien as params, effets, noeuds, psola, sons, voix};
 
 fn main() -> eframe::Result {
