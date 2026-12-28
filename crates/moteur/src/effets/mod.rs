@@ -10,6 +10,8 @@ mod bruitage;
 mod chaine;
 mod choeur;
 mod compresseur;
+mod diffusion;
+mod douceur;
 mod echo;
 mod effacement;
 mod etage;

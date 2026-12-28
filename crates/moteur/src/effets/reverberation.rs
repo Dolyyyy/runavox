@@ -1,7 +1,14 @@
 //! Réseau d'échos partagé par les effets de lieu : seize échos qui se renvoient les uns aux autres,
-//! après des filtres qui étalent les attaques en nuage.
-use super::{filtre::Biquad, hasard::Derive, rampe::Rampe, retard::LigneRetard};
-use crate::unites::{FREQUENCE, Hertz, Part};
+//! après un nuage qui étale les attaques.
+use super::{
+    diffusion::{Diffusion, VOIES},
+    douceur::Douceur,
+    filtre::Biquad,
+    hasard::Derive,
+    rampe::Rampe,
+    retard::LigneRetard,
+};
+use crate::unites::{FREQUENCE, Hertz, Millisecondes, Part};
 
 const ECHOS: usize = 16;
 /// Durées des échos, en secondes. Sans rapport simple entre elles, sinon la salle sonne creux. Moins
@@ -14,9 +21,8 @@ const DUREES: [f32; ECHOS] = [
 const VOLUME: f32 = 0.707;
 /// Agrandissement maximal des échos, avec de la marge pour leur balancement.
 const ETIREMENT_MAX: f32 = 1.4;
-/// Filtres passe-tout qui étalent les attaques, en échantillons.
-const DIFFUSEURS: [usize; 4] = [142, 107, 379, 277];
-const DIFFUSION: f32 = 0.62;
+/// Durée du nuage qui étale les attaques, dans une salle d'étirement 1.
+const NUAGE: Millisecondes = Millisecondes(75.0);
 /// Chaque écho bouge à son rythme, sinon la queue sonne métallique : amplitude en échantillons et
 /// changements de direction par seconde.
 const BALANCEMENT: f32 = 9.0;
@@ -30,6 +36,7 @@ pub(super) struct Lieu {
     pertes: [f32; ECHOS],
     entree: f32,
     amorti: f32,
+    etirement: f32,
 }
 
 impl Lieu {
@@ -43,6 +50,7 @@ impl Lieu {
             // Une grande salle dure plus longtemps, elle ne doit pas être plus forte pour autant.
             entree: (1.0 - pertes[ECHOS / 2] * pertes[ECHOS / 2]).sqrt() * VOLUME,
             amorti: 0.62 - 0.52 * clarte.0,
+            etirement,
         }
     }
 }
@@ -59,7 +67,8 @@ pub(super) fn duree(taille: Part) -> f32 {
 }
 
 pub(super) struct Reverberation {
-    diffuseurs: [LigneRetard; DIFFUSEURS.len()],
+    douceur: Douceur,
+    nuage: Diffusion<4>,
     echos: [LigneRetard; ECHOS],
     /// Ce que chaque écho garde une fois privé d'aigus.
     etouffes: [f32; ECHOS],
@@ -73,7 +82,8 @@ pub(super) struct Reverberation {
 impl Reverberation {
     pub fn new(lieu: &Lieu) -> Self {
         Self {
-            diffuseurs: DIFFUSEURS.map(LigneRetard::new),
+            douceur: Douceur::default(),
+            nuage: Diffusion::new(NUAGE, ETIREMENT_MAX, 0x5EED_1A4E),
             echos: DUREES.map(|d| LigneRetard::new((d * ETIREMENT_MAX * FREQUENCE) as usize + 64)),
             etouffes: [0.0; ECHOS],
             balancements: std::array::from_fn(|i| Derive::new(0x02F6_E2B1 + 7919 * i as u32)),
@@ -100,24 +110,15 @@ impl Reverberation {
     }
 
     pub fn tic(&mut self, x: f32, lieu: &Lieu) -> f32 {
-        let filtree = self.coupe_aigus.tic(self.coupe_graves.tic(x));
-        let entree = self.diffuser(filtree) * lieu.entree;
-        self.echo(entree, lieu)
-    }
-
-    /// Étale une attaque en nuage, sans changer son timbre.
-    fn diffuser(&mut self, mut x: f32) -> f32 {
-        for (ligne, retard) in self.diffuseurs.iter_mut().zip(DIFFUSEURS) {
-            let ancien = ligne.lire(retard as f32);
-            let nouveau = x - ancien * DIFFUSION;
-            ligne.ecrire(nouveau);
-            x = ancien + nouveau * DIFFUSION;
-        }
-        x
+        let filtree = self
+            .coupe_aigus
+            .tic(self.coupe_graves.tic(self.douceur.tic(x)));
+        let voies = self.nuage.tic(filtree, lieu.etirement);
+        self.echo(voies, lieu)
     }
 
     /// Un tour du réseau : chaque écho renvoie un peu de lui-même à tous les autres.
-    fn echo(&mut self, entree: f32, lieu: &Lieu) -> f32 {
+    fn echo(&mut self, entree: [f32; VOIES], lieu: &Lieu) -> f32 {
         for i in 0..ECHOS {
             let lu = self.echos[i].lire(self.retards[i].tic()) * lieu.pertes[i];
             self.etouffes[i] = lu + (self.etouffes[i] - lu) * lieu.amorti;
@@ -125,9 +126,8 @@ impl Reverberation {
         let somme: f32 = self.etouffes.iter().sum();
         let mut sortie = 0.0;
         for (i, (echo, etouffe)) in self.echos.iter_mut().zip(self.etouffes).enumerate() {
-            let signe_entree = if i & 1 == 0 { 1.0 } else { -1.0 };
             let signe_sortie = if i & 2 == 0 { 1.0 } else { -1.0 };
-            echo.ecrire(entree * signe_entree + etouffe - somme * (2.0 / ECHOS as f32));
+            echo.ecrire(entree[i % VOIES] * lieu.entree + etouffe - somme * (2.0 / ECHOS as f32));
             sortie += etouffe * signe_sortie;
         }
         sortie

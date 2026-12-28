@@ -1,13 +1,21 @@
 //! L'esprit derrière la voix : ce qu'on vient de dire revient à l'envers, comme une aspiration.
 //!
 //! Deux morceaux de voix se relaient, lus à rebours, chacun fondu dans le suivant. Leurs fenêtres
-//! font toujours 1 ensemble : pas de trou ni de clic, même quand la longueur change.
-use super::{Effet, effacement::Effacement, filtre::Biquad, retard::LigneRetard};
+//! font toujours 1 ensemble : pas de trou ni de clic, même quand la longueur change. Un second
+//! relais, décalé d'un quart de tour, comble les creux : on n'entend plus le rythme des morceaux.
+use super::{
+    Effet,
+    diffusion::Diffusion,
+    douceur::Douceur,
+    effacement::Effacement,
+    filtre::{Biquad, Cote},
+    retard::LigneRetard,
+};
 use crate::{
     genres::reglages,
     unites::{Decibels, FREQUENCE, Hertz, Millisecondes},
 };
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::{FRAC_1_SQRT_2, PI, TAU};
 
 /// Plus long morceau permis par les réglages. On relit jusqu'à deux fois plus loin.
 const LONGUEUR_MAX: Millisecondes = Millisecondes(1200.0);
@@ -16,12 +24,14 @@ const COUPE_GRAVES: Hertz = Hertz(300.0);
 /// Couleur la plus sombre, en hertz, et facteur jusqu'à la plus claire : 4,5 kHz au milieu.
 const SOMBRE: f32 = 1500.0;
 const ETENDUE: f32 = 9.0;
+/// Air ajouté quand la couleur est au bout, côté cristallin.
+const AIR: Hertz = Hertz(6000.0);
+const AIR_MAX: Decibels = Decibels(9.0);
 /// Plus forte baisse pendant qu'on parle. L'esprit remonte dans les pauses : c'est là qu'il donne
 /// le frisson, et sinon ses syllabes couvrent les nôtres.
 const EFFACEMENT_MAX: Decibels = Decibels(-18.0);
-/// Filtres passe-tout de la brume, en échantillons : de 30 à 90 ms, assez pour noyer une syllabe.
-const BRUME: [usize; 4] = [1447, 2111, 3001, 4211];
-const DIFFUSION: f32 = 0.6;
+/// Durée de la brume : assez pour noyer une syllabe.
+const BRUME: Millisecondes = Millisecondes(450.0);
 /// Rend aux morceaux filtrés à peu près le volume de la voix.
 const RATTRAPAGE: f32 = 2.4;
 
@@ -70,88 +80,32 @@ impl Voile {
     }
 }
 
-/// Étale les syllabes en un nuage, sans changer leur timbre.
-struct Brume([LigneRetard; BRUME.len()]);
-
-impl Brume {
-    fn tic(&mut self, mut x: f32) -> f32 {
-        for (ligne, retard) in self.0.iter_mut().zip(BRUME) {
-            let ancien = ligne.lire(retard as f32);
-            let nouveau = x - ancien * DIFFUSION;
-            ligne.ecrire(nouveau);
-            x = ancien + nouveau * DIFFUSION;
-        }
-        x
-    }
-}
-
-pub(super) struct Inverse {
-    reglages: reglages::Inverse,
-    brume: Brume,
-    ligne: LigneRetard,
+/// Deux morceaux qui se passent le relais.
+struct Relais {
     morceaux: [Morceau; 2],
     /// Lequel des deux a commencé en dernier.
     dernier: usize,
-    coupe_graves: Biquad,
-    /// Le second, plus haut, retient les sifflantes, qui crachotent à l'envers.
-    voiles: [Voile; 2],
-    effacement: Effacement,
 }
 
-impl Effet for Inverse {
-    type Reglages = reglages::Inverse;
-
-    fn new(reglages: &reglages::Inverse) -> Self {
-        let mut coupe_graves = Biquad::default();
-        coupe_graves.passe_haut(COUPE_GRAVES);
-        let demi = demi_longueur(reglages.duree);
-        let mut effet = Self {
-            reglages: *reglages,
-            brume: Brume(BRUME.map(LigneRetard::new)),
-            ligne: LigneRetard::pour(Millisecondes(2.0 * LONGUEUR_MAX.0)),
-            morceaux: [Morceau {
-                age: 0,
-                montee: demi,
-                descente: demi,
-            }; 2],
-            dernier: 0,
-            coupe_graves,
-            voiles: Default::default(),
-            effacement: Effacement::new(EFFACEMENT_MAX),
+impl Relais {
+    /// `avance` : âge du morceau en cours au départ, pour décaler les relais entre eux.
+    fn new(demi: usize, avance: usize) -> Self {
+        let morceau = |age| Morceau {
+            age,
+            montee: demi,
+            descente: demi,
         };
-        effet.morceaux[1].age = demi;
-        effet.regler(reglages);
-        effet
-    }
-
-    fn regler(&mut self, reglages: &reglages::Inverse) {
-        self.reglages = *reglages;
-        let coupure = SOMBRE * ETENDUE.powf(reglages.couleur.0);
-        self.voiles[0].regler(Hertz(coupure));
-        self.voiles[1].regler(Hertz((coupure * 1.6).min(15_000.0)));
-    }
-
-    fn traiter(&mut self, bloc: &mut [f32]) {
-        let force = self.reglages.force.0;
-        for x in bloc {
-            let envers = self.relire(*x);
-            let presence = self.effacement.tic(*x, self.reglages.effacement);
-            let brume = self.brume.tic(envers);
-            let esprit = envers + (brume - envers) * self.reglages.brume.0;
-            let esprit = esprit * RATTRAPAGE * presence;
-            *x = *x * (1.0 - 0.5 * force * force) + esprit * force;
+        Self {
+            morceaux: [morceau(avance), morceau(demi + avance)],
+            dernier: 0,
         }
     }
-}
 
-impl Inverse {
-    /// Range la voix, et rend ce qu'on en relit à l'envers.
-    fn relire(&mut self, x: f32) -> f32 {
-        let demi = demi_longueur(self.reglages.duree);
-        let brut: f32 = self
+    fn tic(&mut self, ligne: &LigneRetard, demi: usize) -> f32 {
+        let lu = self
             .morceaux
             .iter()
-            .map(|m| self.ligne.lire(m.retard()) * m.fenetre())
+            .map(|m| ligne.lire(m.retard()) * m.fenetre())
             .sum();
         for morceau in &mut self.morceaux {
             morceau.age += 1;
@@ -165,11 +119,85 @@ impl Inverse {
                 descente: demi,
             };
         }
+        lu
+    }
+}
+
+pub(super) struct Inverse {
+    reglages: reglages::Inverse,
+    brume: Diffusion<5>,
+    ligne: LigneRetard,
+    relais: [Relais; 2],
+    coupe_graves: Biquad,
+    /// Le second, plus haut, retient les sifflantes, qui crachotent à l'envers.
+    voiles: [Voile; 2],
+    air: Biquad,
+    douceur: Douceur,
+    effacement: Effacement,
+}
+
+impl Effet for Inverse {
+    type Reglages = reglages::Inverse;
+
+    fn new(reglages: &reglages::Inverse) -> Self {
+        let mut coupe_graves = Biquad::default();
+        coupe_graves.passe_haut(COUPE_GRAVES);
+        let demi = demi_longueur(reglages.duree);
+        let mut effet = Self {
+            reglages: *reglages,
+            brume: Diffusion::new(BRUME, 1.0, 0x0B5C_0DE1),
+            ligne: LigneRetard::pour(Millisecondes(2.0 * LONGUEUR_MAX.0)),
+            relais: [Relais::new(demi, 0), Relais::new(demi, demi / 2)],
+            coupe_graves,
+            voiles: Default::default(),
+            air: Biquad::default(),
+            douceur: Douceur::default(),
+            effacement: Effacement::new(EFFACEMENT_MAX),
+        };
+        effet.regler(reglages);
+        effet
+    }
+
+    fn regler(&mut self, reglages: &reglages::Inverse) {
+        self.reglages = *reglages;
+        let coupure = SOMBRE * ETENDUE.powf(reglages.couleur.0);
+        self.voiles[0].regler(Hertz(coupure));
+        self.voiles[1].regler(Hertz((coupure * 1.6).min(15_000.0)));
+        let cristal = (2.0 * reglages.couleur.0 - 1.0).max(0.0);
+        self.air
+            .plateau(AIR, Decibels(AIR_MAX.0 * cristal), Cote::Aigus);
+    }
+
+    fn traiter(&mut self, bloc: &mut [f32]) {
+        let force = self.reglages.force.0;
+        for x in bloc {
+            let envers = self.relire(*x);
+            let presence = self.effacement.tic(*x, self.reglages.effacement);
+            let brume = self.brume.tic(envers, 1.0)[0];
+            let esprit = envers + (brume - envers) * self.reglages.brume.0;
+            let esprit = self.air.tic(esprit) * RATTRAPAGE * presence;
+            *x = *x * (1.0 - 0.5 * force * force) + esprit * force;
+        }
+    }
+}
+
+impl Inverse {
+    /// Range la voix, et rend ce qu'on en relit à l'envers.
+    fn relire(&mut self, x: f32) -> f32 {
+        let demi = demi_longueur(self.reglages.duree);
+        let brut: f32 = self
+            .relais
+            .iter_mut()
+            .map(|relais| relais.tic(&self.ligne, demi))
+            .sum();
+        let brut = brut * FRAC_1_SQRT_2;
         let [voile, voile_haut] = &mut self.voiles;
         let envers = voile_haut.tic(voile.tic(brut));
-        let entree = self.coupe_graves.tic(x);
-        self.ligne
-            .ecrire(entree + envers * self.reglages.repetitions.0);
+        let entree = self.douceur.tic(self.coupe_graves.tic(x));
+        // Les deux relais relisent parfois le même instant : ensemble ils ne doivent pas dépasser 1,
+        // sinon les répétitions s'emballent.
+        let repetition = envers * FRAC_1_SQRT_2 * self.reglages.repetitions.0;
+        self.ligne.ecrire(entree + repetition);
         envers
     }
 }
@@ -214,10 +242,19 @@ mod tests {
     #[test]
     fn ce_qui_monte_redescend() {
         // Un seul morceau à la fois au milieu de sa fenêtre : on y entend la montée à l'envers.
-        let mut effet = effet(1000.0, 0.0);
+        let demi = echantillons(0.5);
+        let mut relais = Relais::new(demi, 0);
+        let mut ligne = LigneRetard::pour(Millisecondes(2000.0));
         let mut son = montee(1.0);
         son.resize(echantillons(1.6), 0.0);
-        let envers: Vec<f32> = son.iter().map(|x| effet.relire(*x)).collect();
+        let envers: Vec<f32> = son
+            .iter()
+            .map(|x| {
+                let lu = relais.tic(&ligne, demi);
+                ligne.ecrire(*x);
+                lu
+            })
+            .collect();
         // Le morceau parti à 1 s relit la montée depuis sa fin.
         let tot = frequence(&envers[echantillons(1.1)..echantillons(1.2)]);
         let tard = frequence(&envers[echantillons(1.4)..echantillons(1.5)]);
@@ -235,8 +272,10 @@ mod tests {
                 effet.reglages.duree = Millisecondes(200.0);
             }
             effet.relire(0.0);
-            let somme: f32 = effet.morceaux.iter().map(Morceau::fenetre).sum();
-            assert!((somme - 1.0).abs() < 1e-3, "{i} : {somme}");
+            for relais in &effet.relais {
+                let somme: f32 = relais.morceaux.iter().map(Morceau::fenetre).sum();
+                assert!((somme - 1.0).abs() < 1e-3, "{i} : {somme}");
+            }
         }
     }
 
@@ -252,19 +291,6 @@ mod tests {
         effet.traiter(&mut silence);
         assert!(part(&effet) > -5.0);
         assert!(volume(&silence[..echantillons(0.4)]) > -35.0);
-    }
-
-    #[test]
-    fn la_brume_etale_sans_changer_le_volume() {
-        let mut brume = Brume(BRUME.map(LigneRetard::new));
-        let mut son = montee(0.1);
-        son.resize(echantillons(2.0), 0.0);
-        let sortie: Vec<f32> = son.iter().map(|x| brume.tic(*x)).collect();
-        let energie = |son: &[f32]| son.iter().map(|x| x * x).sum::<f32>();
-        let ecart = energie(&sortie) / energie(&son);
-        assert!((0.9..1.1).contains(&ecart), "{ecart}");
-        let apres = energie(&sortie[echantillons(0.1)..]) / energie(&sortie);
-        assert!(apres > 0.5, "{apres}");
     }
 
     #[test]
