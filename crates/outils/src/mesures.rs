@@ -1,7 +1,7 @@
 //! Faire passer un son dans une voix, et mesurer ce qui en sort.
 use crate::{Resultat, dossier};
 use runavox_moteur::{
-    effets::{Chaine, Limiteur},
+    effets::{Biquad, Chaine, Limiteur},
     noeuds::Recette,
     psola::{self, Gorge, Psola},
     sons,
@@ -60,6 +60,10 @@ pub fn volume(son: &[f32]) -> Decibels {
 
 /// Hauteur la plus courante de la voix, ou 0 Hz si personne ne parle.
 pub fn hauteur(son: &[f32]) -> Hertz {
+    // Comme à l'entrée d'une chaîne : un décalage du micro fausserait la mesure.
+    let mut coupe_bas = Biquad::default();
+    coupe_bas.passe_haut(70.0);
+    let son: Vec<f32> = son.iter().map(|x| coupe_bas.tic(*x)).collect();
     let mut suivi = Psola::new();
     let neutre = Gorge::default();
     let mut notes = Vec::new();

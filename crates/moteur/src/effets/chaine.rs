@@ -1,10 +1,10 @@
 //! La voix complète : la gorge, puis les effets dans l'ordre choisi.
-use super::etage::Etage;
+use super::{etage::Etage, filtre::Biquad};
 use crate::{
     genres::{Reglages, Unite, Valeurs},
     noeuds::{Noeud, Recette},
     psola::{Gorge, Psola},
-    unites::{Decibels, Part},
+    unites::{Decibels, Hertz, Part},
 };
 
 /// Vitesse à laquelle volumes et dosages rejoignent leur réglage, par échantillon.
@@ -12,6 +12,9 @@ const LISSAGE: f32 = 0.003;
 const LISSAGE_GAIN: f32 = 0.002;
 /// Un micro ne dépasse pas 1 ; on laisse de la marge aux réglages de volume.
 const ENTREE_MAX: f32 = 8.0;
+/// Rien d'utile dans une voix en dessous. Beaucoup de micros ajoutent un ronflement, ou un décalage
+/// continu que la gorge découpe période par période : il devient un bourdonnement.
+const COUPE_BAS: Hertz = Hertz(70.0);
 /// Plus grand morceau traité d'un coup : la mémoire est réservée d'avance pour lui.
 const BLOC_MAX: usize = 4096;
 /// Pendant qu'on tourne un bouton, son réglage fait à chaque échantillon cette part du chemin qui
@@ -101,6 +104,7 @@ impl Rang {
 
 /// Une voix prête à jouer.
 pub struct Chaine {
+    coupe_bas: Biquad,
     rangs: Vec<Rang>,
     gorge: Gorge,
     gain: f32,
@@ -132,7 +136,10 @@ impl Chaine {
                 }
             })
             .collect();
+        let mut coupe_bas = Biquad::default();
+        coupe_bas.passe_haut(COUPE_BAS);
         let mut chaine = Self {
+            coupe_bas,
             rangs,
             gorge: Gorge::default(),
             gain: 1.0,
@@ -183,11 +190,12 @@ impl Chaine {
     pub fn traiter(&mut self, bloc: &mut [f32]) {
         // Un seul nombre infini resterait à jamais dans la mémoire des filtres et des échos.
         for x in &mut *bloc {
-            *x = if x.is_finite() {
+            let propre = if x.is_finite() {
                 x.clamp(-ENTREE_MAX, ENTREE_MAX)
             } else {
                 0.0
             };
+            *x = self.coupe_bas.tic(propre);
         }
         let mut reste = bloc;
         while !reste.is_empty() {
