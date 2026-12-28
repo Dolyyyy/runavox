@@ -95,7 +95,7 @@ fn lancer(a: &[String]) -> bool {
                     &std::fs::read(&f).expect("à lancer depuis la racine du projet"),
                 )
                 .expect("fiche");
-                j.volume = (g * 10.0).round() / 10.0;
+                j.volume = runavox_moteur::unites::Decibels(g).arrondi();
                 std::fs::write(f, serde_json::to_string_pretty(&j).unwrap() + "\n").unwrap();
                 println!("{} {:.1}", v.id, g)
             }
@@ -128,7 +128,8 @@ fn lancer(a: &[String]) -> bool {
                     eprintln!("{e}");
                     std::process::exit(1)
                 }
-                Ok((id, f)) => {
+                Ok(recue) => {
+                    let (id, f) = (recue.nom_de_fichier, recue.fiche);
                     let d = std::path::Path::new(&a[2]);
                     let mut nom = id.clone();
                     let mut k = 2;

@@ -10,11 +10,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     fs::write(sortie.join("sons.rs"), sons + "];\n")?;
 
-    let mut fiches = String::from("pub const TOUTES: &[(&str, &str)] = &[\n");
+    let mut fiches = String::from("const FICHES: &[(&str, &str)] = &[\n");
     for (nom, chemin) in fichiers("../../voix", "json")? {
         writeln!(fiches, "({nom:?}, include_str!({chemin:?})),")?;
     }
-    fs::write(sortie.join("voix.rs"), fiches + "];\n")?;
+    fs::write(sortie.join("fiches.rs"), fiches + "];\n")?;
 
     let mut icones = String::from("const ICONES: &[&str] = &[\n");
     for (nom, _) in fichiers("../../assets/icones", "svg")? {

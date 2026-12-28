@@ -40,7 +40,7 @@ const TEINTES: [Color32; 7] = [
     Color32::from_rgb(0xba, 0x98, 0xe0),
 ];
 fn teinte(m: &Modele) -> Color32 {
-    TEINTES[m.famille]
+    TEINTES[m.famille as usize]
 }
 fn arc(p: &egui::Painter, c: Pos2, r: f32, a: f32, b: f32, s: Stroke) {
     let n = ((b - a).abs() * 14.0).ceil().max(2.0) as usize;
@@ -778,7 +778,7 @@ impl App {
             ui.horizontal(|ui| {
                 ui.label(
                     RichText::new(if ch.is_empty() {
-                        FAMILLES[f].0
+                        FAMILLES[f].nom()
                     } else {
                         "Résultats"
                     })
@@ -800,7 +800,7 @@ impl App {
                 .iter()
                 .filter(|m| {
                     if ch.is_empty() {
-                        m.famille == f
+                        m.famille == FAMILLES[f]
                     } else {
                         plat(m.nom).contains(&ch) || plat(m.description).contains(&ch)
                     }
@@ -882,7 +882,7 @@ impl App {
                 .on_hover_cursor(egui::CursorIcon::PointingHand);
             let ici = self.labo.famille == Some(i);
             let (ic, nom, t) = if i < 7 {
-                (FAMILLES[i].1, FAMILLES[i].0, TEINTES[i])
+                (FAMILLES[i].icone(), FAMILLES[i].nom(), TEINTES[i])
             } else {
                 (
                     "perspective-dice-six-faces-random",

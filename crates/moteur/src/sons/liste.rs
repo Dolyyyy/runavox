@@ -103,6 +103,7 @@ pub const LIVRES: &[Bruit] = &[
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::voix::icone_existe;
 
     #[test]
     fn chaque_bruitage_est_unique_et_complet() {
@@ -115,6 +116,7 @@ mod tests {
                     .all(|b| (b.cat, b.nom) != (bruit.cat, bruit.nom)),
                 "{bruit:?}"
             );
+            assert!(icone_existe(bruit.icone), "{bruit:?}");
         }
         for categorie in CATEGORIES {
             assert!(LIVRES.iter().any(|b| b.cat == categorie), "{categorie}");
