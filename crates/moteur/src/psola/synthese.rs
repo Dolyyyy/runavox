@@ -3,7 +3,7 @@ use super::{
     FE, RETARD,
     anneau::Anneau,
     gamme::accrocher,
-    grain::{Grain, Lecture},
+    grain::{Grain, Lecture, Source},
     marques::{Marque, Marques, PERIODE_SOURDE},
     reglages::{Couche, Gorge},
 };
@@ -42,7 +42,7 @@ const FLOTTEMENT: (f32, f32) = (0.25, 5.0);
 
 /// Tout ce que les voix lisent sans y toucher.
 pub(super) struct Contexte<'a> {
-    pub son: &'a Anneau,
+    pub source: Source<'a>,
     pub gorge: &'a Gorge,
     /// Hauteur habituelle de la personne, en hertz.
     pub habitude: f32,
@@ -185,12 +185,13 @@ impl Tete {
                     (voisin.position - glissement, part)
                 }),
                 etirement: self.etirement,
+                chantant: marque.chantant,
             };
             grain.poser(
                 &lecture,
                 retard,
                 contexte.sortie.0 as i64,
-                contexte.son,
+                contexte.source,
                 sortie,
             );
             self.descente = grain.descente;

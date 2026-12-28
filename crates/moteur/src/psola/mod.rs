@@ -26,6 +26,7 @@ use crate::{
 use air::Air;
 use anneau::Anneau;
 use eclat::Eclat;
+use grain::Source;
 use hauteur::{Detecteur, Voisement};
 use marques::Marques;
 use synthese::{Contexte, Reperes, Tete};
@@ -134,7 +135,10 @@ impl Psola {
         let duree = PAS_POSE as f32 / FE;
         let habitude = habitude();
         let contexte = Contexte {
-            son: &self.entree,
+            source: Source {
+                voix: &self.entree,
+                aigus: self.air.aigus(),
+            },
             gorge,
             habitude,
             montee: adapter(gorge.hauteur, gorge.adaptation, habitude),
@@ -146,7 +150,6 @@ impl Psola {
             periode_en_vue: self.detecteur.plus_longue_depuis(sortie),
         };
         self.eclat.regler(contexte.montee);
-        self.air.regler(contexte.taille(&Couche::default()).ratio());
         let principale = Couche {
             volume: Part(1.0),
             ..Couche::default()
@@ -159,7 +162,7 @@ impl Psola {
             .map(|(tete, couche)| tete.echeance(&contexte, couche))
             .fold(sortie, f64::max);
         self.marques
-            .avancer(&self.entree, self.recus, besoin, &self.detecteur);
+            .avancer(&contexte.source, self.recus, besoin, &self.detecteur);
         for (tete, couche) in self.tetes.iter_mut().zip(voix) {
             tete.avancer(
                 &contexte,
@@ -170,6 +173,9 @@ impl Psola {
                 &mut self.sortie,
             );
         }
+        let etirement = contexte.taille(&Couche::default()).ratio();
+        let (marque, _) = self.marques.autour(sortie);
+        self.air.regler(etirement, marque.chantant);
     }
 
     fn sortir(&mut self, voix_nue: Part) -> f32 {

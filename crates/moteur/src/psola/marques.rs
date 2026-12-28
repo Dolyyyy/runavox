@@ -1,6 +1,7 @@
 //! Repères posés sur la voix, un par période, calés les uns sur les autres.
 use super::{
     anneau::Anneau,
+    grain::Source,
     hauteur::{Detecteur, PERIODE_MAX, PERIODE_MIN, Voisement},
 };
 use crate::psola::sommet_parabole;
@@ -11,6 +12,8 @@ pub(super) const PERIODE_SOURDE: f32 = 240.0;
 const MAX_MARQUES: usize = 160;
 /// Part du chemin faite à chaque période pour revenir sur le battement de la gorge.
 const RAPPEL: f64 = 0.3;
+/// Ressemblance des aigus d'une période à l'autre : du souffle en dessous, de la voix au-dessus.
+const AIGUS_CHANTANTS: (f32, f32) = (0.3, 0.7);
 
 /// Repère d'une période.
 #[derive(Clone, Copy, Debug)]
@@ -21,6 +24,8 @@ pub(super) struct Marque {
     /// Chemin fait en tout par les repères pour rester sur les battements de la gorge, en
     /// échantillons. Il ne doit pas s'entendre dans la note.
     pub glissement: f64,
+    /// Part des aigus qui ont une note, de 0 à 1.
+    pub chantant: f32,
 }
 
 pub(super) struct Marques(VecDeque<Marque>);
@@ -33,6 +38,7 @@ impl Marques {
             periode: PERIODE_SOURDE,
             voisee: false,
             glissement: 0.0,
+            chantant: 0.0,
         });
         Self(marques)
     }
@@ -67,7 +73,13 @@ impl Marques {
     /// Pose les repères dont la synthèse aura besoin pour des grains centrés jusqu'à `besoin`. Pas
     /// plus loin : plus on attend, plus la mesure de la hauteur a vu ce qui suit, et moins elle se
     /// trompe aux débuts et aux fins de voyelles.
-    pub fn avancer(&mut self, son: &Anneau, recus: u64, besoin: f64, detecteur: &Detecteur) {
+    pub fn avancer(
+        &mut self,
+        &Source { voix: son, aigus }: &Source,
+        recus: u64,
+        besoin: f64,
+        detecteur: &Detecteur,
+    ) {
         while let Some(&derniere) = self.0.back() {
             let instant = derniere.position + derniere.periode as f64;
             let (periode, voisee) = match detecteur.voisement_a(instant) {
@@ -87,6 +99,7 @@ impl Marques {
                 periode,
                 voisee,
                 glissement: derniere.glissement,
+                chantant: 0.0,
             };
             if voisee && derniere.voisee {
                 let position = caler_sur(son, derniere.position, visee, periode);
@@ -95,6 +108,8 @@ impl Marques {
                 let glissement = RAPPEL * vers_le_battement(son, position, marque.periode);
                 marque.position = position + glissement;
                 marque.glissement += glissement;
+                let chantant = part_chantante(aigus, position, marque.periode);
+                marque.chantant = 0.5 * (derniere.chantant + chantant);
             } else if voisee {
                 // Deux fois : le premier regard peut tomber à cheval sur deux battements.
                 for _ in 0..2 {
@@ -164,6 +179,18 @@ fn vers_le_battement(son: &Anneau, position: f64, periode: f32) -> f64 {
     // Une note presque pure n'a pas de battement : rien à chercher.
     let nettete = ((est.hypot(nord) / total - 0.05) * 6.0).clamp(0.0, 1.0);
     f64::from(nord.atan2(est) / std::f32::consts::TAU * periode * nettete)
+}
+
+/// Part des aigus qui se répètent d'une période à l'autre : ceux-là sont de la voix, pas du souffle.
+fn part_chantante(aigus: &Anneau, position: f64, periode: f32) -> f32 {
+    let demi = (periode * 0.5) as i64;
+    let ici = position.round() as i64;
+    let avant = (position - f64::from(periode)).round() as i64;
+    let ressemblance = (-2..=2)
+        .map(|d| ressemblance(aigus, avant + d, ici, demi))
+        .fold(0.0, f32::max);
+    let (souffle, voix) = AIGUS_CHANTANTS;
+    ((ressemblance - souffle) / (voix - souffle)).clamp(0.0, 1.0)
 }
 
 /// Premier essai au meilleur score.

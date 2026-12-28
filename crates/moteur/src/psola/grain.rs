@@ -15,6 +15,13 @@ pub(super) struct Grain {
     pub pas: f32,
 }
 
+/// La voix qu'on découpe : ses aigus sont à part, voir [`Air`](super::air::Air).
+#[derive(Clone, Copy)]
+pub(super) struct Source<'a> {
+    pub voix: &'a Anneau,
+    pub aigus: &'a Anneau,
+}
+
 /// Ce qu'on lit pour remplir un grain.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Lecture {
@@ -24,14 +31,24 @@ pub(super) struct Lecture {
     pub voisin: Option<(f64, f32)>,
     /// Vitesse de lecture : au-dessus de 1, un corps plus petit.
     pub etirement: f32,
+    /// Part des aigus mis de côté qu'on reprend avec la période.
+    pub chantant: f32,
 }
 
 impl Lecture {
-    fn a(&self, son: &Anneau, distance: f32) -> f32 {
+    fn a(&self, source: Source, distance: f32) -> f32 {
         let ecart = (distance * self.etirement) as f64;
-        let valeur = son.entre(self.repere + ecart);
+        let lire = |repere: f64| {
+            let voix = source.voix.entre(repere + ecart);
+            if self.chantant > 0.0 {
+                voix + self.chantant * source.aigus.entre(repere + ecart)
+            } else {
+                voix
+            }
+        };
+        let valeur = lire(self.repere);
         match self.voisin {
-            Some((repere, part)) => valeur + part * (son.entre(repere + ecart) - valeur),
+            Some((repere, part)) => valeur + part * (lire(repere) - valeur),
             None => valeur,
         }
     }
@@ -73,7 +90,7 @@ impl Grain {
         lecture: &Lecture,
         retard: i64,
         depuis: i64,
-        son: &Anneau,
+        source: Source,
         sortie: &mut Anneau,
     ) {
         let debut = ((self.centre - self.montee as f64).ceil() as i64).max(depuis - retard);
@@ -87,7 +104,7 @@ impl Grain {
                 let Ok(place) = usize::try_from(instant + retard) else {
                     continue;
                 };
-                let valeur = lecture.a(son, depart + i as f32);
+                let valeur = lecture.a(source, depart + i as f32);
                 sortie.ajouter(place, valeur * hauteur * self.gain);
             }
         }
@@ -101,6 +118,7 @@ mod tests {
     #[test]
     fn deux_grains_qui_se_suivent_gardent_le_volume() {
         // Voix constante : quelles que soient les longueurs, la somme des fenêtres doit rester à 1.
+        let aigus = Anneau::new();
         let mut son = Anneau::new();
         (0..4000).for_each(|i| son.ecrire(i, 1.0));
         let mut sortie = Anneau::new();
@@ -118,8 +136,13 @@ mod tests {
                 repere: 2000.0,
                 voisin: Some((2100.0, 0.3)),
                 etirement: 1.0,
+                chantant: 0.0,
             };
-            grain.poser(&lecture, 0, 0, &son, &mut sortie);
+            let source = Source {
+                voix: &son,
+                aigus: &aigus,
+            };
+            grain.poser(&lecture, 0, 0, source, &mut sortie);
             centre += descente as f64;
             montee = descente;
         }
