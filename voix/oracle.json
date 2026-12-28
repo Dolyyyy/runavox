@@ -4,14 +4,15 @@
   "description": "En transe, plusieurs voix à la fois",
   "icone": "crystal-ball",
   "auteur": "Runavox",
-  "volume": -0.5,
+  "volume": -0.4,
   "effets": [
-    "hauteur h=-1 e=0.45 a=0.6",
-    "foule f=0.5 n=4 e=3 r=60",
-    "octave f=0.4",
-    "cinema f=0.6",
-    "choeur f=0.4",
-    "grande-salle f=0.42",
-    "f-magie f=0.12"
+    "hauteur h=2 t=0.5 e=0.5 a=0.5",
+    "foule f=0.2 n=3 e=2 r=35",
+    "octave f=0.14 r=0",
+    "cinema f=0.5 c=0.2",
+    "egal g=-2 b=-1 p=2",
+    "miroitement f=0.18 c=0.4",
+    "grande-salle f=0.1 g=280",
+    "f-magie f=0.07"
   ]
 }

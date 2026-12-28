@@ -4,9 +4,10 @@
   "description": "Plus grave, simplement",
   "icone": "anvil",
   "auteur": "Runavox",
-  "volume": -2.6,
+  "volume": -1.7,
   "effets": [
-    "grave h=-5 t=-1.8",
-    "cinema f=0.4"
+    "grave h=-4 t=-1.6",
+    "cinema f=0.4 c=0.2",
+    "egal g=-1 p=2"
   ]
 }

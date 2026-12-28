@@ -4,7 +4,7 @@
   "description": "Petit haut-parleur",
   "icone": "phone",
   "auteur": "Runavox",
-  "volume": 6.0,
+  "volume": 5.6,
   "effets": [
     "cinema f=0.7",
     "filtre h=3100 b=500",

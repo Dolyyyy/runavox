@@ -4,7 +4,7 @@
   "description": "Se répète au loin",
   "icone": "mountains",
   "auteur": "Runavox",
-  "volume": -1.0,
+  "volume": 1.0,
   "effets": [
     "montagne f=0.55",
     "salle f=0.15 t=0.8"

@@ -4,15 +4,15 @@
   "description": "Que du souffle et des sifflements",
   "icone": "snake-tongue",
   "auteur": "Runavox",
-  "volume": -0.4,
+  "volume": 0.1,
   "effets": [
-    "murmure f=0.95",
-    "hauteur t=1",
-    "b-souffle f=0.5 v=1",
-    "dents f=12",
-    "cinema f=0.55",
-    "battement f=0.25 v=11",
-    "ricochet f=0.15",
-    "grotte f=0.2"
+    "murmure f=0.65",
+    "hauteur h=-1 t=1 e=0.7",
+    "b-souffle f=0.3 v=1",
+    "dents f=7 n=5500",
+    "cinema f=0.5 c=0.1",
+    "filtre h=11000 b=160 p=Douce",
+    "ricochet f=0.08",
+    "grotte f=0.08 g=300"
   ]
 }

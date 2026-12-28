@@ -4,13 +4,13 @@
   "description": "Basse, avec des plaintes dans son ombre",
   "icone": "hooded-figure",
   "auteur": "Runavox",
-  "volume": -2.2,
+  "volume": 0.4,
   "effets": [
-    "seigneur h=-4.5 t=-2.2 e=0.75",
-    "octave f=0.35",
-    "b-spectre f=0.25",
-    "cinema f=0.65",
-    "egal g=3 p=2 a=2",
-    "cachot f=0.3"
+    "seigneur h=-2.6 t=-1.8 e=0.7 a=0.6",
+    "octave f=0.15 r=0",
+    "b-spectre f=0.15 a=0.95",
+    "cinema f=0.55 c=0.2",
+    "egal g=-2 b=-2 p=2 a=1",
+    "cachot f=0.09 t=0.5 d=25 g=280"
   ]
 }

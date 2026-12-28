@@ -4,12 +4,13 @@
   "description": "Tout ce que tu dis devient une chanson",
   "icone": "harp",
   "auteur": "Runavox",
-  "volume": -1.1,
+  "volume": 0.0,
   "effets": [
     "chant g=Mineure k=La",
-    "tremble f=0.3 v=5.5",
-    "choeur f=0.3",
-    "cinema f=0.7",
-    "grande-salle f=0.35"
+    "tremble f=0.25 v=5.5",
+    "choeur f=0.2",
+    "cinema f=0.6 c=0.1",
+    "miroitement f=0.2",
+    "grande-salle f=0.2"
   ]
 }

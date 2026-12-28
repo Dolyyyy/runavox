@@ -4,13 +4,14 @@
   "description": "Une tête dans les flammes",
   "icone": "fireplace",
   "auteur": "Runavox",
-  "volume": -1.3,
+  "volume": -1.0,
   "effets": [
-    "filtre h=3800 b=90",
-    "battement f=0.2 v=7",
-    "tuyau f=0.3 n=90",
-    "cinema f=0.6",
-    "placard f=0.35 t=0.25",
-    "f-feu f=0.55"
+    "hauteur h=-0.2 t=-0.4",
+    "filtre h=4800 b=140 p=Douce",
+    "battement f=0.08 v=5",
+    "tuyau f=0.14 n=110",
+    "cinema f=0.6 c=0.2",
+    "placard f=0.13 t=0.25 d=8 g=200",
+    "f-feu f=0.42"
   ]
 }

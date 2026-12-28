@@ -4,13 +4,13 @@
   "description": "Énorme : on entend ses poumons",
   "icone": "giant",
   "auteur": "Runavox",
-  "volume": -2.0,
+  "volume": 0.8,
   "effets": [
-    "geant h=-6 t=-4.8",
-    "b-troll f=0.12 h=-5 a=0.9",
-    "cinema f=0.75 c=0.4",
-    "egal g=3 b=-2 p=5",
-    "grande-salle f=0.12",
-    "r-souffle f=0.45 h=-9 d=2"
+    "geant h=-5.6 t=-5.8 e=0.85 a=0.5",
+    "cinema f=0.7 c=0.3",
+    "egal g=-2 b=-2 m=2 p=3",
+    "filtre h=8000 b=65 p=Douce",
+    "grande-salle f=0.1 g=280",
+    "r-souffle f=0.35 h=-9 d=1.9"
   ]
 }

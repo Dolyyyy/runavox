@@ -4,13 +4,13 @@
   "description": "Râpeuse et malicieuse, dans du vieux cuir",
   "icone": "hood",
   "auteur": "Runavox",
-  "volume": -0.7,
+  "volume": -0.4,
   "effets": [
-    "vieillard h=-3 t=-1 e=1.5",
-    "rauque f=0.5",
-    "nez f=5 n=700",
-    "filtre h=6000 b=90",
-    "cinema f=0.65",
-    "placard f=0.3"
+    "vieillard h=-0.6 t=0.6 e=1.5 a=0.3",
+    "rauque f=0.35",
+    "nez f=4 n=1000",
+    "filtre h=7500 b=190 p=Douce",
+    "cinema f=0.55 c=0.1",
+    "egal b=-1 p=1"
   ]
 }

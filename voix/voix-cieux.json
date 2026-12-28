@@ -4,13 +4,14 @@
   "description": "Tombe d'en haut, immense",
   "icone": "angel-outfit",
   "auteur": "Runavox",
-  "volume": 0.1,
+  "volume": 0.4,
   "effets": [
-    "seigneur h=-2 t=-1 e=0.9",
-    "ange f=0.2",
-    "octave f=0.3",
-    "choeur f=0.4",
-    "cinema f=0.7",
-    "au-dela f=0.55"
+    "seigneur h=-0.3 t=-0.6 e=0.9 a=0.2",
+    "ange f=0.14 r=0",
+    "octave f=0.14 r=0",
+    "cinema f=0.6 c=0.2",
+    "egal g=-2 b=-1 p=2",
+    "miroitement f=0.2 c=0.4",
+    "au-dela f=0.17 d=60 c=0.4 g=300"
   ]
 }

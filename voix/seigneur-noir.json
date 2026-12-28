@@ -4,14 +4,14 @@
   "description": "Froide, sifflante, presque murmurée",
   "icone": "cowled",
   "auteur": "Runavox",
-  "volume": -1.0,
+  "volume": 0.5,
   "effets": [
-    "spectral",
-    "souffle f=0.35",
-    "double f=0.25 h=-7 t=-1 r=15",
-    "cinema f=0.65",
-    "dents f=6",
-    "grotte f=0.28",
-    "r-souffle f=0.35 d=1.6"
+    "spectral h=-2 t=-2 e=0.6 a=0.5",
+    "souffle f=0.14",
+    "b-souffle f=0.08 a=0.95 v=1",
+    "cinema f=0.55 c=0.1",
+    "egal g=-2 b=-2 p=2",
+    "grotte f=0.06 t=0.5 d=35 g=280",
+    "r-souffle f=0.18 d=1.2"
   ]
 }

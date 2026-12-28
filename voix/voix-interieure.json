@@ -1,0 +1,15 @@
+{
+  "nom": "Dans ta tête",
+  "categorie": "Esprits",
+  "description": "Un murmure collé au creux de l'oreille",
+  "icone": "psychic-waves",
+  "auteur": "Runavox",
+  "volume": 1.2,
+  "effets": [
+    "hauteur h=-0.4 t=-0.3 e=0.6",
+    "souffle f=0.28",
+    "double f=0.1 h=-12 t=-1 r=0",
+    "cinema f=0.9 c=0.2",
+    "egal g=-1 b=-3 p=3 a=1"
+  ]
+}

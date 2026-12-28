@@ -4,14 +4,14 @@
   "description": "Son chaudron bout, sa gorge gargouille",
   "icone": "witch-flight",
   "auteur": "Runavox",
-  "volume": -0.8,
+  "volume": -1.6,
   "effets": [
-    "sorciere h=4 t=0.5",
-    "rauque f=0.6",
-    "b-vase f=0.35",
-    "nez f=5 n=1300",
-    "cinema f=0.6",
-    "grotte f=0.3",
-    "f-chaudron f=0.28"
+    "sorciere h=5.5 t=3.4 e=1.5 a=0.7",
+    "rauque f=0.3",
+    "b-vase f=0.1 a=0.95",
+    "nez f=2 n=1400",
+    "cinema f=0.45 c=0.1",
+    "egal g=-3 p=1",
+    "f-chaudron f=0.16"
   ]
 }

@@ -4,12 +4,13 @@
   "description": "Résonne dans le métal",
   "icone": "black-knight-helm",
   "auteur": "Runavox",
-  "volume": -1.4,
+  "volume": -0.4,
   "effets": [
-    "hauteur h=-3 t=-1.5 a=0.4",
-    "armure f=0.6",
-    "metal f=0.1 n=310",
-    "cinema f=0.6",
-    "couloir f=0.25"
+    "hauteur h=-0.8 t=-0.8 a=0.2",
+    "filtre h=8000 b=180 p=Douce",
+    "tuyau f=0.18 n=420",
+    "cinema f=0.6 c=0.1",
+    "egal g=-1 p=1",
+    "bain f=0.08 t=0.1 g=300"
   ]
 }

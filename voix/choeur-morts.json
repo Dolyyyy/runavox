@@ -4,13 +4,15 @@
   "description": "Toute une foule parle avec toi",
   "icone": "death-skull",
   "auteur": "Runavox",
-  "volume": -1.7,
+  "volume": 0.9,
   "effets": [
-    "seigneur t=-1 e=0.6",
-    "foule f=0.8 n=5 e=4 r=130",
-    "souffle f=0.2",
-    "b-spectre f=0.4",
-    "cinema f=0.6",
-    "cathedrale f=0.5"
+    "hauteur h=-1.5 t=-0.8 e=0.7 a=0.4",
+    "foule f=0.42 n=4 e=3 r=55",
+    "octave f=0.2 r=0",
+    "souffle f=0.12",
+    "b-spectre f=0.25 a=0.95",
+    "cinema f=0.55 c=0.1",
+    "egal g=-3 b=-2 p=3",
+    "cathedrale f=0.26 t=0.9 d=50 c=0.35 g=300"
   ]
 }

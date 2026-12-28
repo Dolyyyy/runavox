@@ -4,14 +4,16 @@
   "description": "Comme rappelée d'un autre temps",
   "icone": "cloud-ring",
   "auteur": "Runavox",
-  "volume": 0.3,
+  "volume": 0.7,
   "effets": [
-    "filtre h=4200 b=300",
-    "tourbillon f=0.25",
-    "choeur f=0.5",
-    "cinema f=0.5",
-    "montagne f=0.25 d=420",
-    "au-dela f=0.5",
-    "f-magie f=0.18"
+    "hauteur t=0.3 e=0.9",
+    "filtre h=5500 b=220 p=Douce",
+    "tourbillon f=0.12",
+    "cinema f=0.45 c=0.1",
+    "choeur f=0.25",
+    "inverse f=0.22 c=0.3 e=0.9 b=0.8",
+    "montagne f=0.1 d=420",
+    "au-dela f=0.26 c=0.35 g=300",
+    "f-magie f=0.12"
   ]
 }

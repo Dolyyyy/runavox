@@ -4,12 +4,12 @@
   "description": "Minuscule et surexcitée",
   "icone": "fairy",
   "auteur": "Runavox",
-  "volume": -3.2,
+  "volume": -1.8,
   "effets": [
-    "lutin",
-    "frisson f=0.45",
-    "choeur f=0.25",
-    "cinema f=0.4",
-    "ricochet f=0.14"
+    "lutin h=7.5 t=4.4 e=1.7 a=0.6",
+    "frisson f=0.1",
+    "cinema f=0.4 c=0.1",
+    "egal g=-2",
+    "ricochet f=0.03"
   ]
 }

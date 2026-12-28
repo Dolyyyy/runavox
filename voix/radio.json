@@ -4,7 +4,7 @@
   "description": "Vieux poste qui grésille",
   "icone": "radio-tower",
   "auteur": "Runavox",
-  "volume": 2.6,
+  "volume": 2.3,
   "effets": [
     "cinema f=0.9",
     "radio",

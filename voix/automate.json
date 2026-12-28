@@ -4,7 +4,7 @@
   "description": "Sur une seule note, métallique",
   "icone": "robot-golem",
   "auteur": "Runavox",
-  "volume": -1.2,
+  "volume": -0.7,
   "effets": [
     "note",
     "metal f=0.25 n=55",

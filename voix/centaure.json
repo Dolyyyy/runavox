@@ -4,12 +4,13 @@
   "description": "Profonde et calme, au milieu des bois",
   "icone": "centaur",
   "auteur": "Runavox",
-  "volume": -3.7,
+  "volume": 0.0,
   "effets": [
-    "seigneur h=-4 t=-2.8 e=0.9",
-    "cinema f=0.65 c=0.4",
-    "egal g=3 p=1",
-    "foret",
-    "f-vent f=0.14"
+    "seigneur h=-3.2 t=-4.2 e=0.9 a=0.5",
+    "cinema f=0.6 c=0.25",
+    "egal g=-1 b=-2 p=2",
+    "filtre h=8000 b=70 p=Douce",
+    "foret f=0.12",
+    "f-vent f=0.09"
   ]
 }

@@ -4,9 +4,10 @@
   "description": "Marche même avec une voix aiguë au départ",
   "icone": "male",
   "auteur": "Runavox",
-  "volume": -2.6,
+  "volume": -1.1,
   "effets": [
-    "adulte",
-    "cinema f=0.35"
+    "adulte h=-0.2 t=-1.2 a=0.75",
+    "cinema f=0.35 c=0.2",
+    "egal g=-1 b=-1 p=1"
   ]
 }

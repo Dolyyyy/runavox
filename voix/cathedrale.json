@@ -4,8 +4,8 @@
   "description": "Ta voix dans une nef immense",
   "icone": "church",
   "auteur": "Runavox",
-  "volume": 1.0,
+  "volume": 2.5,
   "effets": [
-    "cathedrale f=0.65"
+    "cathedrale f=0.45"
   ]
 }

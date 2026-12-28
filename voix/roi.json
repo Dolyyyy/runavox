@@ -4,14 +4,13 @@
   "description": "Lourde, fatiguée, dans la salle du trône",
   "icone": "king",
   "auteur": "Runavox",
-  "volume": -1.9,
+  "volume": 0.3,
   "effets": [
-    "vieillard h=-4 t=-2 e=0.9",
-    "rauque f=0.28",
-    "tremble f=0.2 v=4",
-    "cinema f=0.75",
-    "egal g=4 p=1",
-    "cathedrale f=0.28 t=0.82",
-    "r-souffle f=0.35 h=-3"
+    "vieillard h=-1.6 t=-1.8 e=0.85 a=0.5",
+    "rauque f=0.15",
+    "cinema f=0.7 c=0.25",
+    "egal b=-2 p=2",
+    "cathedrale f=0.09 t=0.6 c=0.5 d=30 g=280",
+    "r-souffle f=0.15 h=-3"
   ]
 }

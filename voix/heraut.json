@@ -4,13 +4,12 @@
   "description": "Porte à travers une cour de château",
   "icone": "trumpet-flag",
   "auteur": "Runavox",
-  "volume": -0.4,
+  "volume": 0.6,
   "effets": [
-    "expression e=1.4",
-    "cinema f=0.75",
-    "egal g=-2 m=4 p=4",
-    "sature f=0.1 t=9000",
-    "ricochet f=0.25 d=210 r=0.25",
-    "grande-salle f=0.25"
+    "expression h=1 t=0.3 e=1.5",
+    "cinema f=0.85 c=0.1",
+    "egal g=-3 m=2 p=3",
+    "sature f=0.06 t=9000",
+    "grande-salle f=0.09 t=0.6 d=45 c=0.4 g=300"
   ]
 }
