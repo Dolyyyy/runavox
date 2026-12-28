@@ -28,6 +28,8 @@ pub(super) struct Bruitage {
     houle_visee: f32,
     /// Craquement en cours : du feu ou de la radio.
     craquement: f32,
+    /// Le même, sans attaque brutale : elle s'entendrait comme un défaut numérique.
+    eclat: f32,
     goutte: f32,
     note_goutte: Hertz,
     /// Bruit sourd, sans aigus.
@@ -44,6 +46,7 @@ impl Bruitage {
             houle: 0.4,
             houle_visee: 0.4,
             craquement: 0.0,
+            eclat: 0.0,
             goutte: 0.0,
             note_goutte: Hertz(1200.0),
             bruit_brun: 0.0,
@@ -60,7 +63,7 @@ impl Bruitage {
     pub fn feu() -> Self {
         let mut b = Self::new(Sorte::Feu);
         b.filtres[0].passe_bas(260.0);
-        b.filtres[1].passe_haut(1400.0);
+        b.filtres[1].passe_bande(2300.0, 0.5);
         b
     }
 
@@ -113,12 +116,13 @@ impl Bruitage {
         match self.sorte {
             Sorte::Vent => (a.tic(blanc) * 0.9 + b.tic(blanc) * 0.6 * houle) * houle * 0.7,
             Sorte::Feu => {
-                if self.hasard.arrive(9.0 * houle) {
-                    self.craquement = 0.4 + 0.6 * self.hasard.part();
+                // Beaucoup de petites braises, et de temps en temps une grosse.
+                if self.hasard.arrive(22.0 * houle) {
+                    self.craquement = 0.15 + 0.85 * self.hasard.part().powi(3);
                 }
-                self.craquement *= 0.9965;
-                a.tic(blanc) * 0.55 * (0.5 + 0.5 * houle)
-                    + b.tic(blanc * self.craquement * self.craquement) * 0.6
+                self.craquement *= 0.997;
+                self.eclat += 0.03 * (self.craquement - self.eclat);
+                a.tic(blanc) * 0.55 * (0.5 + 0.5 * houle) + b.tic(blanc) * self.eclat * 0.75
             }
             Sorte::Averse => b.tic(a.tic(blanc)) * 0.17 * (0.7 + 0.3 * houle),
             Sorte::Grotte => a.tic(self.bruit_brun) * 0.5 + self.goutte(),

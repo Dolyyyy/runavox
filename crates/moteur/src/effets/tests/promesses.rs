@@ -242,3 +242,15 @@ fn les_fonds_s_entendent_sans_parler() {
         assert!((-50.0..-8.0).contains(&volume), "{fond} : {volume}");
     }
 }
+
+#[test]
+fn le_feu_craque_sans_cliquer() {
+    let feu = passer("f-feu f=1", &vec![0.0; echantillons(10.0)]);
+    let crete = feu.iter().fold(0f32, |m, x| m.max(x.abs()));
+    // Du bruit blanc coupé net ferait plus de trois fois sa crête.
+    assert!(cassure(&feu) < 1.6 * crete, "{} {crete}", cassure(&feu));
+    // Des braises, pas un souffle : les moments forts dépassent de loin le fond.
+    let mut volumes: Vec<f32> = feu.chunks(480).map(volume).collect();
+    volumes.sort_by(f32::total_cmp);
+    assert!(volumes[volumes.len() * 97 / 100] > volumes[volumes.len() / 2] + 6.0);
+}
