@@ -229,3 +229,65 @@ fn les_consonnes_ne_creusent_pas_le_volume() {
         assert!(volume(morceau) > attendu - 12.0, "{}", volume(morceau));
     }
 }
+
+#[test]
+fn une_ombre_ne_bat_pas_avec_la_voix() {
+    // Une octave et une quinte plus bas : leurs périodes tombent sur celles de la voix, le volume ne
+    // palpite donc pas sur une voyelle tenue.
+    for demi_tons in [-12.0, -7.0] {
+        let mut double = Gorge::default();
+        double.couches.ajouter(Couche {
+            hauteur: DemiTons(demi_tons),
+            volume: Part(0.8),
+            flou: DemiTons(0.08),
+            ..Couche::default()
+        });
+        let apres = chanter(&voyelle(200.0, 3.0), &double);
+        let volumes: Vec<f32> = apres[echantillons(0.5)..]
+            .chunks_exact(echantillons(0.06))
+            .map(volume)
+            .collect();
+        let (bas, haut) = volumes
+            .iter()
+            .fold((f32::MAX, f32::MIN), |(a, b), v| (a.min(*v), b.max(*v)));
+        assert!(haut - bas < 0.8, "{demi_tons} : {bas} {haut}");
+    }
+}
+
+#[test]
+fn les_sifflantes_restent_a_leur_place() {
+    let mut hasard = Hasard::new(31);
+    let mut coupe = crate::effets::Biquad::default();
+    coupe.passe_haut(6000.0);
+    let souffle: Vec<f32> = (0..echantillons(1.0))
+        .map(|_| coupe.tic(hasard.bruit() * 0.3))
+        .collect();
+    let bande = |son: &[f32], centre: f32| {
+        let mut filtre = crate::effets::Biquad::default();
+        filtre.passe_bande(centre, 3.0);
+        let son: Vec<f32> = son.iter().map(|x| filtre.tic(*x)).collect();
+        volume(&son[echantillons(0.3)..])
+    };
+    for taille in [-6.0, 6.0] {
+        let gorge = Gorge {
+            taille: DemiTons(taille),
+            ..hauteur_de(taille)
+        };
+        let apres = chanter(&souffle, &gorge);
+        let ecart = bande(&apres, 9000.0) - bande(&souffle, 9000.0);
+        assert!(ecart.abs() < 4.0, "{taille} : {ecart}");
+    }
+}
+
+#[test]
+fn une_voix_rauque_ne_ronfle_pas_comme_un_rasoir() {
+    // Une période faible sur deux ferait une note une octave plus bas.
+    let rauque = Gorge {
+        rauque: Part(0.7),
+        ..Gorge::default()
+    };
+    let apres = chanter(&voyelle(120.0, 3.0), &rauque);
+    let regime = &apres[echantillons(0.4)..];
+    let entre = volume_a(regime, 660.0);
+    assert!(entre < volume_a(regime, 720.0) - 14.0, "{entre}");
+}

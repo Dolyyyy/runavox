@@ -4,7 +4,6 @@ use super::{
     anneau::Anneau,
     gamme::accrocher,
     grain::{Grain, Lecture},
-    habitude::REFERENCE,
     marques::{Marque, Marques},
     reglages::{Couche, Gorge},
 };
@@ -23,6 +22,18 @@ const ECART_SOUFFLE: f32 = 60.0;
 /// Une voix plus aiguë vient aussi d'un corps plus petit : part de la hauteur donnée à la taille
 /// quand on adapte le personnage à la personne.
 const TAILLE_PAR_DEMI_TON: f32 = 0.27;
+/// Une consonne sourde se fait au bord des lèvres, pas dans la gorge : elle ne prend que cette part
+/// de la taille du personnage. C'est elle qui porte les mots.
+const TAILLE_DES_CONSONNES: f32 = 0.35;
+/// Part du chemin faite à chaque grain quand le timbre change : pas de cassure dans une syllabe.
+const FONDU_DU_TIMBRE: f32 = 0.35;
+/// Un double d'au moins autant de demi-tons se cale sur les périodes de la voix ; plus proche, c'est
+/// son décalage qui fait le dédoublement.
+const DOUBLE_FRANC: f32 = 2.0;
+/// Au-delà, chacun parle de son côté : c'est une foule.
+const FLOU_MAX: f32 = 0.1;
+/// Écart que le calage peut corriger, en part de l'écart entre deux grains.
+const JEU: f32 = 0.22;
 /// Changements de direction par seconde de la justesse et du retard d'une voix ajoutée.
 const HESITATIONS: f32 = 1.3;
 /// Le retard d'une voix ajoutée flotte d'autant : fixe, il creuse toujours les mêmes fréquences et
@@ -36,6 +47,8 @@ pub(super) struct Contexte<'a> {
     pub gorge: &'a Gorge,
     /// Hauteur habituelle de la personne, en hertz.
     pub habitude: f32,
+    /// Demi-tons ajoutés en tout à la voix de la personne.
+    pub montee: DemiTons,
     /// Facteur du tremblement en ce moment.
     pub vibrato: f32,
     /// Secondes depuis le dernier passage.
@@ -43,20 +56,38 @@ pub(super) struct Contexte<'a> {
 }
 
 impl Contexte<'_> {
-    /// Demi-tons à ajouter pour que le personnage ne dépende pas de la personne.
-    fn adaptation(&self) -> f32 {
-        12.0 * (REFERENCE / self.habitude).log2() * self.gorge.adaptation.0
+    /// Taille du personnage, une fois adaptée à la personne.
+    pub fn taille(&self, couche: &Couche) -> DemiTons {
+        let adaptation = self.montee.0 - self.gorge.hauteur.0;
+        DemiTons(self.gorge.taille.0 + couche.taille.0 + adaptation * TAILLE_PAR_DEMI_TON)
+    }
+}
+
+/// Endroits où la voix principale a posé ses dernières périodes. Une ombre qui tombe à côté bat avec
+/// la voix comme deux moteurs mal accordés ; calée dessus, elle n'en fait plus qu'une.
+#[derive(Default)]
+pub(super) struct Reperes {
+    places: [f64; 32],
+    suivante: usize,
+}
+
+impl Reperes {
+    fn noter(&mut self, place: f64) {
+        self.places[self.suivante] = place;
+        self.suivante = (self.suivante + 1) % self.places.len();
     }
 
-    /// Demi-tons ajoutés en tout à la voix de la personne.
-    pub fn montee(&self) -> DemiTons {
-        DemiTons(self.gorge.hauteur.0 + self.adaptation())
-    }
-
-    /// Étirement du spectre : au-dessus de 1, un corps plus petit.
-    fn etirement(&self, couche: &Couche) -> f32 {
-        let taille = self.gorge.taille.0 + self.adaptation() * TAILLE_PAR_DEMI_TON;
-        DemiTons(taille + couche.taille.0).ratio()
+    /// Période de la voix principale la plus proche, si elle est à moins de `jeu`.
+    fn caler(&self, place: f64, jeu: f64) -> f64 {
+        let ecart = |p: f64| (p - place).abs();
+        let proche =
+            self.places.into_iter().fold(
+                f64::MIN,
+                |mieux, p| {
+                    if ecart(p) < ecart(mieux) { p } else { mieux }
+                },
+            );
+        if ecart(proche) < jeu { proche } else { place }
     }
 }
 
@@ -66,8 +97,13 @@ pub(super) struct Tete {
     prochain: f64,
     /// Descente du dernier grain posé.
     descente: f32,
-    /// Voix rauque : une période sur deux est plus faible.
-    periode_faible: bool,
+    /// Écart entre les deux derniers grains.
+    pas: f32,
+    /// Voix rauque : périodes faibles encore à venir avant la prochaine forte.
+    faibles: u8,
+    /// Vitesse de lecture en cours : au-dessus de 1, un corps plus petit.
+    etirement: f32,
+    principale: bool,
     note_chantee: Hertz,
     justesse: Derive,
     flottement: Derive,
@@ -79,7 +115,10 @@ impl Tete {
         Self {
             prochain: 0.0,
             descente: 0.0,
-            periode_faible: false,
+            pas: 0.0,
+            faibles: 0,
+            etirement: 1.0,
+            principale: rang == 0,
             note_chantee: Hertz(0.0),
             justesse: Derive::new(graine),
             flottement: Derive::new(graine.rotate_left(13)),
@@ -92,10 +131,13 @@ impl Tete {
         contexte: &Contexte,
         couche: &Couche,
         fin: f64,
+        reperes: &mut Reperes,
         hasard: &mut Hasard,
         sortie: &mut Anneau,
     ) {
-        let etirement = contexte.etirement(couche);
+        let taille = contexte.taille(couche).0;
+        let calee =
+            !self.principale && couche.hauteur.0.abs() >= DOUBLE_FRANC && couche.flou.0 <= FLOU_MAX;
         self.justesse.avancer(HESITATIONS * contexte.duree);
         let retard = self.retard(contexte, couche);
         if self.prochain + TROP_TARD < fin {
@@ -103,15 +145,27 @@ impl Tete {
         }
         while self.prochain <= fin {
             let (marque, voisin) = contexte.marques.autour(self.prochain);
-            let mut grain = self.grain(contexte, couche, marque, etirement, hasard);
+            if calee && marque.voisee {
+                self.prochain = reperes.caler(self.prochain, (self.pas * JEU) as f64);
+            } else if self.principale {
+                reperes.noter(self.prochain);
+            }
+            let taille = if marque.voisee {
+                taille
+            } else {
+                taille * TAILLE_DES_CONSONNES
+            };
+            self.etirement += FONDU_DU_TIMBRE * (DemiTons(taille).ratio() - self.etirement);
+            let mut grain = self.grain(contexte, couche, marque, hasard);
             grain.gain *= couche.volume.0;
             let lecture = Lecture {
                 repere: marque.position,
                 voisin: voisin.map(|(voisin, part)| (voisin.position, part)),
-                etirement,
+                etirement: self.etirement,
             };
             grain.poser(&lecture, retard, contexte.son, sortie);
             self.descente = grain.descente;
+            self.pas = grain.pas;
             self.prochain += grain.pas as f64;
         }
     }
@@ -129,7 +183,6 @@ impl Tete {
         contexte: &Contexte,
         couche: &Couche,
         marque: Marque,
-        etirement: f32,
         hasard: &mut Hasard,
     ) -> Grain {
         let gorge = contexte.gorge;
@@ -143,7 +196,7 @@ impl Tete {
         if marque.voisee {
             let frequence = self.frequence(contexte, couche, marque.periode);
             grain.pas = (FE / (frequence * contexte.vibrato)).clamp(40.0, 2400.0);
-            grain.descente = (marque.periode / etirement).min(DEMI_GRAIN_MAX);
+            grain.descente = (marque.periode / self.etirement).min(DEMI_GRAIN_MAX);
             // Des grains plus serrés s'ajoutent davantage : on garde le même volume.
             grain.gain = (grain.pas / grain.descente).sqrt().clamp(0.45, 1.5);
         }
@@ -168,11 +221,14 @@ impl Tete {
         grain
     }
 
-    /// Voix rauque : une période sur deux plus faible, et des repères qui tremblent.
+    /// Voix rauque : des périodes fortes suivies d'aucune, une, deux ou trois faibles, au hasard, et
+    /// des repères qui tremblent. Une faible sur deux, toujours, sonnerait comme un rasoir.
     fn racler(&mut self, grain: &mut Grain, force: f32, hasard: &mut Hasard) {
-        self.periode_faible = !self.periode_faible;
-        if self.periode_faible {
-            grain.gain *= 1.0 - 0.75 * force;
+        if self.faibles == 0 {
+            self.faibles = (hasard.part() * 3.4) as u8;
+        } else {
+            self.faibles -= 1;
+            grain.gain *= 1.0 - force * (0.35 + 0.55 * hasard.part());
         }
         grain.centre += ((hasard.part() - 0.5) * 0.14 * force * grain.pas) as f64;
         grain.gain *= 1.0 + 0.25 * force;
@@ -185,7 +241,7 @@ impl Tete {
         let elan = (naturelle / contexte.habitude)
             .powf(gorge.expression.0 - 1.0)
             .clamp(0.4, 2.5);
-        let mut frequence = naturelle * elan * contexte.montee().ratio();
+        let mut frequence = naturelle * elan * contexte.montee.ratio();
         if gorge.monotone.0 > 0.0 {
             frequence *= (gorge.note.0 / frequence).powf(gorge.monotone.0);
         }

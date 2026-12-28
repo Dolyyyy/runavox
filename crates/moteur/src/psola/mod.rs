@@ -1,6 +1,7 @@
 //! Changement de voix par recollage de périodes (PSOLA). On découpe la voix période par
 //! période puis on les repose plus serrées (aigu) ou plus espacées (grave). Le timbre,
 //! c'est-à-dire la taille apparente du personnage, se règle à part en étirant chaque période.
+mod air;
 mod anneau;
 mod eclat;
 mod gamme;
@@ -14,6 +15,7 @@ mod synthese;
 mod tests;
 mod tremblement;
 
+use habitude::adapter;
 pub use habitude::{fixer_habitude, habitude};
 pub use reglages::{Couche, Couches, Gorge, MAX_COUCHES};
 
@@ -21,11 +23,12 @@ use crate::{
     effets::hasard::Hasard,
     unites::{DemiTons, FREQUENCE, Part},
 };
+use air::Air;
 use anneau::Anneau;
 use eclat::Eclat;
 use hauteur::{Detecteur, Voisement};
 use marques::Marques;
-use synthese::{Contexte, Tete};
+use synthese::{Contexte, Reperes, Tete};
 use tremblement::Tremblement;
 
 /// Fréquence d'échantillonnage, en hertz.
@@ -57,11 +60,13 @@ fn sommet_parabole([avant, milieu, apres]: [f32; 3]) -> f32 {
 
 /// La gorge : entend une voix, en rend une autre 40 ms plus tard.
 pub struct Psola {
+    air: Air,
     entree: Anneau,
     sortie: Anneau,
     detecteur: Detecteur,
     marques: Marques,
     tetes: [Tete; MAX_COUCHES + 1],
+    reperes: Reperes,
     hasard: Hasard,
     /// Échantillons reçus depuis le début.
     recus: u64,
@@ -83,11 +88,13 @@ impl Psola {
     #[must_use]
     pub fn new() -> Self {
         Self {
+            air: Air::new(),
             entree: Anneau::new(),
             sortie: Anneau::new(),
             detecteur: Detecteur::new(),
             marques: Marques::new(),
             tetes: std::array::from_fn(Tete::new),
+            reperes: Reperes::default(),
             hasard: Hasard::new(0x1234_5678),
             recus: 0,
             tremblement: Tremblement::new(),
@@ -99,7 +106,8 @@ impl Psola {
 
     pub fn traiter(&mut self, bloc: &mut [f32], gorge: &Gorge) {
         for x in bloc {
-            self.entree.ecrire(self.recus as usize, *x);
+            let place = self.recus as usize;
+            self.entree.ecrire(place, self.air.retenir(place, *x));
             self.detecteur.ecouter(*x);
             self.recus += 1;
             if self.recus.is_multiple_of(PAS_DETECTION) {
@@ -127,24 +135,34 @@ impl Psola {
         self.marques
             .avancer(&self.entree, self.recus, fin, self.detecteur.voisement());
         let duree = PAS_POSE as f32 / FE;
+        let habitude = habitude();
         let contexte = Contexte {
             son: &self.entree,
             marques: &self.marques,
             gorge,
-            habitude: habitude(),
+            habitude,
+            montee: adapter(gorge.hauteur, gorge.adaptation, habitude),
             vibrato: self
                 .tremblement
                 .avancer(gorge.vibrato, gorge.vitesse_vibrato, duree),
             duree,
         };
-        self.eclat.regler(contexte.montee());
+        self.eclat.regler(contexte.montee);
+        self.air.regler(contexte.taille(&Couche::default()).ratio());
         let principale = Couche {
             volume: Part(1.0),
             ..Couche::default()
         };
         let voix = std::iter::once(&principale).chain(gorge.couches.liste());
         for (tete, couche) in self.tetes.iter_mut().zip(voix) {
-            tete.avancer(&contexte, couche, fin, &mut self.hasard, &mut self.sortie);
+            tete.avancer(
+                &contexte,
+                couche,
+                fin,
+                &mut self.reperes,
+                &mut self.hasard,
+                &mut self.sortie,
+            );
         }
     }
 
@@ -152,9 +170,9 @@ impl Psola {
         let Some(place) = (self.recus as usize).checked_sub(RETARD).filter(|&p| p > 0) else {
             return 0.0;
         };
-        let transformee = self.eclat.tic(self.sortie.vider(place));
+        let transformee = self.eclat.tic(self.sortie.vider(place)) + self.air.rendre(place);
         let part = self.voix_nue.get_or_insert(voix_nue.0);
         *part += LISSAGE * (voix_nue.0 - *part);
-        transformee * (1.0 - *part) + self.entree.a(place) * *part
+        transformee * (1.0 - *part) + self.air.intacte(place) * *part
     }
 }
