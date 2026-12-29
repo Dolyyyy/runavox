@@ -87,7 +87,7 @@ Tous sont dans le domaine public. Un son absent de cette table (`b-…`) vient d
 | `s-feu2` | Embrasement | [FIREGas Igniting gas jets trike and gas flame](https://archive.org/details/SSE_Library_FIRE) |
 | `s-explosion` | Explosion | [R09-53-Huge Explosion](https://archive.org/details/Red_Library_Explosions) |
 | `s-explosion2` | Explosion et débris | [R30-06-Big Crisp Explosions](https://archive.org/details/Red_Library_Explosions) |
-| `s-porte` | Porte qui grince | [DOORWood Large wooden door opens slowly with extreme](https://archive.org/details/SSE_Library_DOORS) |
+| `s-porte` | Porte qui grince | [R09-16-Long Door Squeak](https://archive.org/details/Red_Library_Creaks) |
 | `s-porte2` | Porte immense | [R26-05-Very Large Door Creaks](https://archive.org/details/Red_Library_Creaks) |
 | `s-claque` | Porte qui claque | [R09-02-Two Slams](https://archive.org/details/Red_Library_Doors) |
 | `s-fracas` | Porte fracassée | [G31-05-Wooden Door Slam](https://archive.org/details/GOLD_TAPE_31_Doors) |
@@ -105,7 +105,7 @@ Tous sont dans le domaine public. Un son absent de cette table (`b-…`) vient d
 | `s-horloge` | Tic-tac | [R28-23-Clock Ticking](https://archive.org/details/Red_Library_Machines_2) |
 | `s-coup-horloge` | L'horloge sonne | [G20-04-Clock Chimes](https://archive.org/details/GOLD_TAPE_19_20_Bells_Buzzers) |
 | `s-livre` | Pages tournées | [R17-54-Turning Magazine Pages](https://archive.org/details/Red_Library_Foley_Props_2) |
-| `s-pieces` | Pièces d'or | OpenGameArt, voir CREDITS.md |
+| `s-pieces` | Pièces d'or | [R15-81-Metal Clanking Coins](https://archive.org/details/Red_Library_Foley_Props_1) |
 | `s-verre` | Verre brisé | [GLASBrk Small medium glass breaking many takes](https://archive.org/details/SSE_Library_GLASS) |
 | `s-eau` | Plouf | [R23-15-Several Water Splashes](https://archive.org/details/Red_Library_Water_1) |
 | `s-train` | Sifflet du train | [G48-03-Steam Train Whistle](https://archive.org/details/GOLD_TAPE_47_48_49_Trains) |
