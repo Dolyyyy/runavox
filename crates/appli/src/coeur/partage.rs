@@ -1,6 +1,6 @@
 //! Interrupteurs et compteurs partagés entre l'interface et le fil audio, sans jamais bloquer
 //! le son.
-use super::bruitages::LECTURES_MAX;
+use super::bruitages::{EnCours, LECTURES_MAX};
 use runavox_moteur::unites::{Decibels, FREQUENCE, Part};
 use std::sync::{
     Arc, Mutex, MutexGuard, PoisonError,
@@ -56,8 +56,12 @@ pub struct Partage {
     pub charge: AtomicU32,
     /// Échantillons reçus du micro depuis le démarrage.
     pub recus: AtomicU32,
-    /// Bruitages en cours : identifiant, et avancement de 0 à 1.
-    pub jouent: Mutex<Vec<(String, f32)>>,
+    /// Bruitages en cours.
+    pub jouent: Mutex<Vec<EnCours>>,
+    /// Échantillons déjà enregistrés d'un nouveau bruitage. Zéro quand rien ne s'enregistre.
+    pub prise_position: AtomicU32,
+    /// Bruitage qui vient d'être enregistré, à ranger par l'état de l'appli.
+    pub prise_faite: Mutex<Option<Vec<f32>>>,
     /// Phrase qui vient d'être enregistrée, à ranger par l'état de l'appli.
     pub phrase_dite: Mutex<Option<Vec<f32>>>,
 }
@@ -82,6 +86,8 @@ impl Partage {
             charge: 0.into(),
             recus: 0.into(),
             jouent: Mutex::new(Vec::with_capacity(LECTURES_MAX)),
+            prise_position: 0.into(),
+            prise_faite: Mutex::default(),
             phrase_dite: Mutex::default(),
         })
     }
@@ -131,6 +137,7 @@ impl Partage {
         self.niveau_sortie.ecrire(0.0);
         self.phrase_etape.store(0, Relaxed);
         self.phrase_position.store(0, Relaxed);
+        self.prise_position.store(0, Relaxed);
         self.charge.store(0, Relaxed);
         verrou(&self.jouent).clear();
     }

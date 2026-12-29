@@ -1,5 +1,7 @@
 //! L'état de l'appli essayé sans fenêtre : un vrai dossier, et un fil audio qu'on fait avancer
 //! à la main.
+mod bruitages;
+
 use super::*;
 use crate::{
     coeur::{Coeur, liaison},
@@ -192,46 +194,6 @@ fn sans_micro_on_explique_pourquoi_rien_ne_s_enregistre() {
     verrou(&banc.etat.audio).marche = false;
     banc.etat.enregistrer_phrase();
     assert!(banc.message().contains("micro"));
-}
-
-#[test]
-fn un_clic_sur_un_son_en_boucle_l_arrete() {
-    let mut banc = Banc::new("boucle");
-    let jouent = |banc: &Banc| verrou(&banc.etat.partage.jouent).len();
-    verrou(&banc.etat.banque).insert("l-pluie".into(), Arc::new(vec![0.1; 4800]));
-    banc.etat.jouer("l-pluie");
-    banc.se_taire(1.0);
-    assert_eq!(jouent(&banc), 1);
-    banc.etat.jouer("l-pluie");
-    banc.se_taire(0.3);
-    assert_eq!(jouent(&banc), 0);
-    banc.etat.jouer("inconnu");
-    assert!(banc.message().contains("pas encore chargé"));
-}
-
-#[test]
-fn supprimer_un_son_oublie_tout_ce_qui_le_concerne() {
-    let banc = Banc::new("suppression");
-    let etat = &banc.etat;
-    let fichier = etat.dossier.son("u-1.wav");
-    std::fs::write(&fichier, "son").unwrap();
-    {
-        let mut reglages = etat.r();
-        reglages.sons.push(reglages::Son {
-            id: "u-1".into(),
-            nom: "Klaxon".into(),
-            fichier: "u-1.wav".into(),
-        });
-        reglages.vol_son.insert("u-1".into(), 0.5);
-        reglages.boucles.push("u-1".into());
-        let action = Action::Son("u-1".into());
-        reglages.touches.push((action, touche(F5, false)));
-    }
-    etat.supprimer_son("u-1");
-    let reglages = etat.r();
-    assert!(reglages.sons.is_empty() && reglages.touches.is_empty());
-    assert!(reglages.boucles.is_empty() && reglages.vol_son.is_empty());
-    assert!(!fichier.exists());
 }
 
 #[test]

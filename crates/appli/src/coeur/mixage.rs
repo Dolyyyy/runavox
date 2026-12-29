@@ -8,6 +8,8 @@ pub struct Sources<'a> {
     pub nue: &'a [f32],
     pub transformee: &'a [f32],
     pub bruitages: &'a [f32],
+    /// Bruitages qu'on est seul à entendre.
+    pub pour_moi: &'a [f32],
     pub phrase_casque: &'a [f32],
     pub phrase_jeu: &'a [f32],
 }
@@ -64,14 +66,16 @@ impl Mixage {
             let transformee = super::fini(sources.transformee[i]);
             let voix =
                 (nue + (transformee - nue) * self.dosage.vers(actif)) * self.micro.vers(micro);
-            let bruitages = sources.bruitages[i] * self.volume_bruitages.vers(volumes.bruitages.0);
+            let volume = self.volume_bruitages.vers(volumes.bruitages.0);
+            let bruitages = sources.bruitages[i] * volume;
+            let pour_moi = sources.pour_moi[i] * volume;
             let phrase_jeu = super::fini(sources.phrase_jeu[i]);
             let phrase = super::fini(sources.phrase_casque[i]) + phrase_jeu;
             *jeu = self
                 .limiteur_jeu
                 .tic(voix + phrase_jeu + bruitages * self.bruitages_en_jeu.vers(bruitages_en_jeu));
             *casque = self.limiteur_casque.tic(
-                (voix * self.retour.vers(retour) + bruitages + phrase)
+                (voix * self.retour.vers(retour) + bruitages + pour_moi + phrase)
                     * self.volume_casque.vers(volumes.casque.0),
             );
             niveau = niveau.max(jeu.abs());

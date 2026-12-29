@@ -10,8 +10,18 @@ n'est pas couvert par la licence de Runavox.
 
 ## Sons
 
-Tous dans le domaine public (CC0), depuis [OpenGameArt.org](https://opengameart.org), puis découpés
-et retravaillés :
+Tous sont dans le domaine public, puis découpés, nettoyés et parfois superposés.
+[sons/SOURCES.md](sons/SOURCES.md) donne l'enregistrement d'origine de chaque bruitage.
+
+La plupart viennent de la [USC Optical Sound Effects Library](https://archive.org/details/sound-effect-libraries-red-gold-sunset-editorial) :
+des bruitages de cinéma enregistrés à Hollywood dès les années 1930, sauvés et offerts à tous (CC0)
+par l'université de Californie du Sud et l'Internet Archive.
+
+La boîte à musique (stephan) et l'orgue (TwoScarsUp) viennent de
+[Wikimedia Commons](https://commons.wikimedia.org), domaine public.
+
+Les cris de bêtes, les rires de monstres et trois ambiances viennent
+d'[OpenGameArt.org](https://opengameart.org) (CC0) :
 
 | Paquet | Auteur |
 | --- | --- |
@@ -28,8 +38,6 @@ et retravaillés :
 | [Evil cackle laugh 1](https://opengameart.org/content/evil-cackle-laugh-1), [2](https://opengameart.org/content/evil-cackle-laugh-2), [Ghostly cackle laugh](https://opengameart.org/content/ghostly-cackle-laugh-1) | nocturnalvanguard |
 | [Horror breathing](https://opengameart.org/content/horror-breathing) | primbal |
 | [Monster sound pack 1](https://opengameart.org/content/monster-sound-pack-volume-1), [Ghost](https://opengameart.org/content/ghost) | ogrebane |
-
-Les autres bruitages et les ambiances sont calculés par Runavox.
 
 ## Images et polices
 

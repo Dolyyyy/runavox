@@ -3,7 +3,7 @@ use eframe::egui::{
     self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Stroke, TextStyle,
     vec2,
 };
-use runavox_moteur::voix::Categorie;
+use runavox_moteur::{sons::Rayon, voix::Categorie};
 use std::sync::Arc;
 
 pub const NUIT: Color32 = Color32::from_rgb(0x0c, 0x0e, 0x14);
@@ -42,6 +42,19 @@ pub fn couleur_categorie(categorie: Categorie) -> Color32 {
         Categorie::Classiques => ARGENT,
         Categorie::Communaute => TURQUOISE,
         Categorie::MesVoix => ROSE,
+    }
+}
+
+pub fn couleur_rayon(rayon: Rayon) -> Color32 {
+    match rayon {
+        Rayon::Epouvante => ROUGE,
+        Rayon::Rires => ROSE,
+        Rayon::Creatures => VERT,
+        Rayon::Magie => VIOLET,
+        Rayon::Chateau => OR,
+        Rayon::Combat => CUIVRE,
+        Rayon::Tension => ARGENT,
+        Rayon::Ambiances => BLEU,
     }
 }
 

@@ -1,4 +1,6 @@
 //! Le fil audio essayé sans carte son : on lui donne un micro et on regarde ce qui sort.
+mod bruitages;
+
 use super::*;
 use crate::{
     effets::Chaine,
@@ -81,12 +83,10 @@ fn chaine(recette: &Recette) -> Box<Chaine> {
     Box::new(Chaine::new(recette))
 }
 fn bruitage(id: &str, longueur: usize, boucle: bool) -> Ordre {
-    Ordre::Jouer {
-        id: id.into(),
-        son: Arc::new(vec![0.2; longueur]),
-        volume: 1.0,
+    Ordre::Jouer(Depart {
         boucle,
-    }
+        ..Depart::new(id, Arc::new(vec![0.2; longueur]))
+    })
 }
 fn temoin(recette: &Recette, boucle: bool, en_jeu: bool) -> Ordre {
     let phrase = Arc::new(note(200.0, 0.3, 0.5));
@@ -173,69 +173,6 @@ fn les_interrupteurs_et_les_volumes_glissent() {
 }
 
 #[test]
-fn un_bruitage_en_boucle_tourne_jusqu_a_ce_qu_on_l_arrete() {
-    let mut banc = Banc::new();
-    banc.commande.envoyer(bruitage("vent", 1000, true));
-    let rendu = banc.se_taire(1.0);
-    assert!(proche(niveau(fin(&rendu.jeu)), 0.2));
-    assert_eq!(verrou(&banc.partage.jouent)[0].0, "vent");
-
-    banc.commande.envoyer(Ordre::Volume {
-        id: "vent".into(),
-        volume: 0.5,
-    });
-    let plus_bas = banc.se_taire(0.5);
-    assert!(proche(niveau(fin(&plus_bas.jeu)), 0.1));
-
-    banc.commande.envoyer(Ordre::Arreter(Some("vent".into())));
-    let mut arret = plus_bas.jeu[plus_bas.jeu.len() - 1..].to_vec();
-    arret.extend(banc.se_taire(0.5).jeu);
-    assert!(plus_grand_saut(&arret) < 0.002, "arrêt en fondu");
-    assert_eq!(niveau(fin(&arret)), 0.0);
-    assert!(verrou(&banc.partage.jouent).is_empty());
-}
-
-#[test]
-fn un_bruitage_simple_finit_tout_seul() {
-    let mut banc = Banc::new();
-    banc.commande.envoyer(bruitage("gong", 4800, false));
-    banc.commande.envoyer(bruitage("vide", 0, true));
-    let rendu = banc.se_taire(0.05);
-    assert!(proche(niveau(fin(&rendu.jeu)), 0.2));
-    let (nom, avancement) = verrou(&banc.partage.jouent)[0].clone();
-    assert_eq!(nom, "gong");
-    assert!(proche(avancement, 0.5), "{avancement}");
-    banc.se_taire(0.06);
-    assert!(verrou(&banc.partage.jouent).is_empty());
-}
-
-#[test]
-fn les_bruitages_peuvent_rester_dans_le_casque() {
-    let mut banc = Banc::new();
-    banc.partage.sons_micro.store(false, Relaxed);
-    banc.se_taire(0.1);
-    banc.commande.envoyer(bruitage("vent", 1000, true));
-    banc.se_taire(0.1);
-    let rendu = banc.se_taire(0.2);
-    assert!(niveau(fin(&rendu.jeu)) < 1e-3);
-    assert!(proche(niveau(fin(&rendu.casque)), 0.2));
-}
-
-#[test]
-fn trop_de_bruitages_ne_casse_rien_et_l_arret_les_coupe_tous() {
-    let mut banc = Banc::new();
-    for numero in 0..60 {
-        banc.commande
-            .envoyer(bruitage(&format!("son {numero}"), 1000, true));
-    }
-    let rendu = banc.se_taire(0.2);
-    assert!(rendu.jeu.iter().all(|x| x.abs() <= 1.0));
-    assert_eq!(verrou(&banc.partage.jouent).len(), bruitages::LECTURES_MAX);
-    banc.commande.envoyer(Ordre::Arreter(None));
-    assert_eq!(niveau(fin(&banc.se_taire(0.3).jeu)), 0.0);
-}
-
-#[test]
 fn micro_muet_coupe_la_voix_mais_pas_les_bruitages() {
     let mut banc = Banc::new();
     banc.partage.ecoute.store(true, Relaxed);
@@ -244,7 +181,7 @@ fn micro_muet_coupe_la_voix_mais_pas_les_bruitages() {
     assert!(niveau(fin(&rendu.jeu)) < 1e-4);
     assert!(niveau(fin(&rendu.casque)) < 1e-4);
     banc.commande.envoyer(bruitage("vent", 1000, true));
-    assert!(proche(niveau(fin(&banc.parler(0.2).jeu)), 0.2));
+    assert!(proche(niveau(fin(&banc.parler(0.5).jeu)), 0.2));
 }
 
 #[test]
@@ -405,13 +342,18 @@ fn le_fil_audio_ne_touche_jamais_a_la_memoire() {
             id: "long".into(),
             volume: 0.3,
         });
-        banc.commande.envoyer(Ordre::Arreter(Some("court".into())));
+        banc.commande.envoyer(Ordre::Arreter("court".into()));
         banc.commande
             .envoyer(temoin(&sans_gorge, tour % 2 == 0, tour % 3 == 0));
         if tour % 5 == 0 {
             let reserve = Vec::with_capacity(DUREE_MAX);
             banc.commande.envoyer(Ordre::Enregistrer(reserve));
             banc.commande.envoyer(Ordre::FinEnregistrer);
+            let reserve = Vec::with_capacity(SECONDE);
+            let source = Source::VoixTransformee;
+            banc.commande
+                .envoyer(Ordre::EnregistrerBruitage(source, reserve));
+            banc.commande.envoyer(Ordre::FinBruitage);
         }
         let appels = appels_pendant(|| banc.coeur.traiter(&micro, &mut jeu, &mut casque));
         assert_eq!(appels, 0, "voix {}", voix.id);

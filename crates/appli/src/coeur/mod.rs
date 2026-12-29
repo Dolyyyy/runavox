@@ -3,24 +3,29 @@
 //! Rien ici n'alloue, ne libère ni n'attend : les tampons sont réservés d'avance, et ce qui ne
 //! sert plus repart vers l'appli par la `liaison`.
 mod bruitages;
+mod dictaphone;
 mod liaison;
 mod mixage;
 mod nettoyage;
 mod partage;
+mod prise;
 mod temoin;
 mod transformation;
 
 #[cfg(test)]
 mod essais;
 
+pub use bruitages::{Depart, EnCours};
 pub use liaison::{Commande, Ordre, Reception, liaison};
 pub use partage::{Partage, Volumes, verrou};
+pub use prise::{DUREE_MAX as PRISE_MAX, Source};
 
 use crate::noeuds::Recette;
 use bruitages::Table;
 use liaison::Rebut;
 use mixage::{Mixage, Sources};
 use nettoyage::Nettoyage;
+use prise::Prise;
 use std::sync::{Arc, atomic::Ordering::Relaxed};
 use temoin::Temoin;
 use transformation::Transformation;
@@ -54,6 +59,7 @@ struct Tampons {
     nue: Vec<f32>,
     transformee: Vec<f32>,
     bruitages: Vec<f32>,
+    pour_moi: Vec<f32>,
     phrase_casque: Vec<f32>,
     phrase_jeu: Vec<f32>,
 }
@@ -65,6 +71,7 @@ impl Tampons {
             nue: vide(),
             transformee: vide(),
             bruitages: vide(),
+            pour_moi: vide(),
             phrase_casque: vide(),
             phrase_jeu: vide(),
         }
@@ -78,6 +85,7 @@ pub struct Coeur {
     temoin: Temoin,
     transformation: Transformation,
     table: Table,
+    prise: Prise,
     mixage: Mixage,
     tampons: Tampons,
 }
@@ -91,6 +99,7 @@ impl Coeur {
             temoin: Temoin::new(),
             transformation: Transformation::new(recette),
             table: Table::new(),
+            prise: Prise::default(),
             mixage: Mixage::new(&partage),
             tampons: Tampons::new(),
             partage,
@@ -116,6 +125,7 @@ impl Coeur {
         let nue = &mut self.tampons.nue[..longueur];
         let transformee = &mut self.tampons.transformee[..longueur];
         let bruitages = &mut self.tampons.bruitages[..longueur];
+        let pour_moi = &mut self.tampons.pour_moi[..longueur];
         let phrase_casque = &mut self.tampons.phrase_casque[..longueur];
         let phrase_jeu = &mut self.tampons.phrase_jeu[..longueur];
 
@@ -125,11 +135,14 @@ impl Coeur {
         transformee.copy_from_slice(nue);
         self.transformation
             .traiter(transformee, &mut self.reception);
-        self.table.traiter(bruitages, &mut self.reception);
+        self.table.traiter(bruitages, pour_moi, &mut self.reception);
+        self.prise
+            .traiter(micro, transformee, &self.partage, &mut self.reception);
         let sources = Sources {
             nue,
             transformee,
             bruitages,
+            pour_moi,
             phrase_casque,
             phrase_jeu,
         };
@@ -155,22 +168,20 @@ impl Coeur {
                 self.temoin.regler(&recette);
                 retour.rendre(Rebut::Recette(recette));
             }
-            Ordre::Jouer {
-                id,
-                son,
-                volume,
-                boucle,
-            } => self.table.jouer(id, son, volume, boucle, retour),
+            Ordre::Jouer(depart) => self.table.jouer(depart, retour),
             Ordre::Volume { id, volume } => {
                 self.table.regler_volume(&id, volume);
                 retour.rendre(Rebut::Nom(id));
             }
             Ordre::Arreter(id) => {
-                self.table.arreter(id.as_deref());
-                if let Some(id) = id {
-                    retour.rendre(Rebut::Nom(id));
-                }
+                self.table.arreter(&id);
+                retour.rendre(Rebut::Nom(id));
             }
+            Ordre::ToutArreter => self.table.tout_arreter(),
+            Ordre::EnregistrerBruitage(source, reserve) => {
+                self.prise.commencer(source, reserve, retour);
+            }
+            Ordre::FinBruitage => self.prise.finir(),
             Ordre::Enregistrer(reserve) => self.temoin.enregistrer(reserve, retour),
             Ordre::FinEnregistrer => self.temoin.finir_enregistrement(),
             Ordre::JouerPhrase(lecture) => self.temoin.jouer(lecture, retour),

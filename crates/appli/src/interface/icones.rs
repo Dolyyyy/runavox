@@ -19,6 +19,8 @@ macro_rules! icones {
 // Les icônes de l'interface. Celles des voix, des effets et des bruitages viennent du moteur.
 icones! {
     ANNULER = "anticlockwise-rotation"
+    BOUCLE = "cycle"
+    CASQUE = "headphones"
     CHAUDRON = "cauldron"
     CORBEILLE = "trash-can"
     CURSEURS = "settings-knobs"
@@ -28,6 +30,7 @@ icones! {
     ETOILE = "round-star"
     FANTOME = "ghost"
     GROUPE = "three-friends"
+    HAUT_PARLEUR = "speaker"
     LOUPE = "magnifying-glass"
     MAGIE = "magic-swirl"
     MICRO = "microphone"
@@ -35,6 +38,7 @@ icones! {
     ONDES = "sound-waves"
     OREILLE = "human-ear"
     PARTAGER = "share"
+    PLUME = "quill"
     REFAIRE = "clockwise-rotation"
     TELECHARGER = "cloud-download"
     VOIX = "sing"

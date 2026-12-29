@@ -1,6 +1,7 @@
 //! La phrase témoin côté fil audio : l'enregistrer, puis la faire entendre.
 use super::{
     TAILLE_BLOC,
+    dictaphone::Dictaphone,
     liaison::{Rebut, Reception},
     partage::Partage,
 };
@@ -14,9 +15,7 @@ use std::sync::atomic::Ordering::Relaxed;
 const SORTANTES_MAX: usize = 4;
 
 pub struct Temoin {
-    enregistrement: Option<Vec<f32>>,
-    /// Phrase finie que l'appli n'a pas encore pu prendre.
-    a_rendre: Option<Vec<f32>>,
+    dictaphone: Dictaphone,
     lecture: Option<Box<Lecture>>,
     #[expect(
         clippy::vec_box,
@@ -29,8 +28,7 @@ pub struct Temoin {
 impl Temoin {
     pub fn new() -> Self {
         Self {
-            enregistrement: None,
-            a_rendre: None,
+            dictaphone: Dictaphone::default(),
             lecture: None,
             sortantes: Vec::with_capacity(SORTANTES_MAX),
             brouillon: Vec::with_capacity(TAILLE_BLOC),
@@ -39,15 +37,11 @@ impl Temoin {
 
     pub fn enregistrer(&mut self, reserve: Vec<f32>, reception: &mut Reception) {
         self.couper(reception);
-        if let Some(abandonnee) = self.enregistrement.replace(reserve) {
-            reception.rendre(Rebut::Enregistrement(abandonnee));
-        }
+        self.dictaphone.commencer(reserve, reception);
     }
 
     pub fn finir_enregistrement(&mut self) {
-        if let Some(phrase) = self.enregistrement.take() {
-            self.a_rendre = Some(phrase);
-        }
+        self.dictaphone.finir();
     }
 
     pub fn jouer(&mut self, lecture: Box<Lecture>, reception: &mut Reception) {
@@ -81,7 +75,7 @@ impl Temoin {
         jeu: &mut [f32],
         reception: &mut Reception,
     ) {
-        self.ecouter(nue);
+        self.dictaphone.ecouter(nue, DUREE_MAX);
         casque.fill(0.0);
         jeu.fill(0.0);
         let mut faire_jouer = |lecture: &mut Lecture| {
@@ -108,29 +102,11 @@ impl Temoin {
         }
     }
 
-    fn ecouter(&mut self, nue: &[f32]) {
-        let Some(phrase) = &mut self.enregistrement else {
-            return;
-        };
-        // La réserve ne doit jamais grandir ici.
-        let limite = DUREE_MAX.min(phrase.capacity());
-        let reste = limite - phrase.len();
-        phrase.extend_from_slice(&nue[..nue.len().min(reste)]);
-        if phrase.len() >= limite {
-            self.finir_enregistrement();
-        }
-    }
-
     /// Donne la phrase finie à l'appli et dit à l'écran où on en est.
     pub fn publier(&mut self, partage: &Partage, reception: &mut Reception) {
-        if self.a_rendre.is_some()
-            && let Ok(mut place) = partage.phrase_dite.try_lock()
-            && let Some(oubliee) = std::mem::replace(&mut *place, self.a_rendre.take())
-        {
-            reception.rendre(Rebut::Enregistrement(oubliee));
-        }
-        let (etape, position) = match (&self.enregistrement, &self.lecture) {
-            (Some(phrase), _) => (Etape::Enregistre, phrase.len()),
+        self.dictaphone.publier(&partage.phrase_dite, reception);
+        let (etape, position) = match (self.dictaphone.position(), &self.lecture) {
+            (Some(position), _) => (Etape::Enregistre, position),
             (None, Some(lecture)) => (Etape::Joue, lecture.position()),
             (None, None) => (Etape::Repos, 0),
         };

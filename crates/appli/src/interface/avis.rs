@@ -6,7 +6,8 @@ use std::time::Duration;
 
 const DUREE: Duration = Duration::from_secs(4);
 
-pub fn afficher(ctx: &egui::Context, etat: &Etat) {
+/// `des_sons` : la barre des bruitages est là, on se met au-dessus.
+pub fn afficher(ctx: &egui::Context, etat: &Etat, des_sons: bool) {
     let Some((message, depuis)) = etat.lire(&etat.message) else {
         return;
     };
@@ -14,7 +15,10 @@ pub fn afficher(ctx: &egui::Context, etat: &Etat) {
         return;
     }
     Area::new(Id::unique("avis"))
-        .anchor(Align2::CENTER_BOTTOM, vec2(0.0, -84.0))
+        .anchor(
+            Align2::CENTER_BOTTOM,
+            vec2(0.0, if des_sons { -136.0 } else { -84.0 }),
+        )
         .interactable(false)
         .show(ctx, |ui| {
             Frame::new()

@@ -1,4 +1,6 @@
 //! Les petites fenêtres posées par-dessus la page. Une seule à la fois.
+mod bruitage;
+
 use super::{
     Contexte,
     composants::Bouton,
@@ -6,10 +8,12 @@ use super::{
     theme::{GRIS, PANNEAU, ROUGE, TRAIT, VERT, titre},
 };
 use crate::{
+    coeur::verrou,
     communaute,
     etat::Etat,
     voix::{self, Categorie, DESCRIPTION_MAX, NOM_MAX, Voix},
 };
+use bruitage::Retouche;
 use eframe::egui::{
     self, ComboBox, Frame, Id, Key, Margin, Modal, OpenUrl, RichText, Stroke, TextEdit, TextStyle,
     Ui,
@@ -33,6 +37,10 @@ pub enum Fenetre {
         description: String,
         categorie: Categorie,
     },
+    /// Enregistrer un bruitage au micro.
+    Enregistrer,
+    /// Nommer et couper un de ses bruitages.
+    Retoucher(Box<Retouche>),
 }
 
 pub enum Cible {
@@ -41,10 +49,11 @@ pub enum Cible {
 }
 
 /// Ce que devient la fenêtre après cette image.
-#[derive(Clone, Copy, PartialEq, Eq)]
 enum Suite {
     Rester,
     Fermer,
+    /// Passer à une autre fenêtre.
+    Ouvrir(Fenetre),
 }
 
 impl Suite {
@@ -64,6 +73,30 @@ impl Fenetre {
         Self::Renommer {
             id: voix.id.clone(),
             nom: voix.nom.clone(),
+        }
+    }
+
+    /// Rien si ce son n'est pas à la personne.
+    pub fn retoucher(etat: &Etat, id: &str) -> Option<Self> {
+        Retouche::new(etat, id, false).map(|retouche| Self::Retoucher(Box::new(retouche)))
+    }
+
+    fn supprimer_son(id: &str, nom: &str) -> Self {
+        Self::Supprimer {
+            cible: Cible::Son(id.into()),
+            nom: nom.into(),
+        }
+    }
+
+    /// Fermée sans choisir de bouton : rien ne doit rester à moitié fait.
+    fn abandonner(&self, etat: &Etat) {
+        match self {
+            Self::Enregistrer => etat.jeter_prise(),
+            Self::Retoucher(retouche) => retouche.annuler(etat),
+            Self::Coller { .. }
+            | Self::Renommer { .. }
+            | Self::Supprimer { .. }
+            | Self::Proposer { .. } => {}
         }
     }
 
@@ -95,11 +128,18 @@ impl Fenetre {
                 }
                 Suite::fermer_si(choix.is_some())
             }
+            Self::Enregistrer => bruitage::enregistrer(ui, etat, icones),
+            Self::Retoucher(retouche) => retouche.afficher(ui, etat, icones),
         }
     }
 }
 
 pub fn afficher(ctx: &egui::Context, contexte: &mut Contexte) {
+    // Un bruitage tout juste enregistré se nomme et se coupe aussitôt.
+    let neuf = verrou(&contexte.etat.son_a_regler).take();
+    if let Some(retouche) = neuf.and_then(|id| Retouche::new(&contexte.etat, &id, true)) {
+        contexte.fenetre = Some(Fenetre::Retoucher(Box::new(retouche)));
+    }
     let Some(mut fenetre) = contexte.fenetre.take() else {
         return;
     };
@@ -114,9 +154,16 @@ pub fn afficher(ctx: &egui::Context, contexte: &mut Contexte) {
             ui.set_width(440.0);
             fenetre.contenu(ui, &contexte.etat, &contexte.icones)
         });
-    if montree.inner == Suite::Rester && !montree.should_close() {
-        contexte.fenetre = Some(fenetre);
-    }
+    let abandon = montree.should_close();
+    contexte.fenetre = match montree.inner {
+        Suite::Rester if abandon => {
+            fenetre.abandonner(&contexte.etat);
+            None
+        }
+        Suite::Rester => Some(fenetre),
+        Suite::Fermer => None,
+        Suite::Ouvrir(suivante) => Some(suivante),
+    };
 }
 
 fn entete(ui: &mut Ui, texte: impl Into<String>) {

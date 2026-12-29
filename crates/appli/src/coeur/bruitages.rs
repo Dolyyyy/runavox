@@ -4,47 +4,147 @@ use super::{
     partage::Partage,
 };
 use crate::sons::Echantillon;
+use runavox_moteur::unites::Millisecondes;
+use std::ops::Range;
 
 pub const LECTURES_MAX: usize = 24;
 /// Place réservée pour un identifiant affiché, pour ne jamais agrandir un texte en direct.
 const NOM_MAX: usize = 64;
-/// Baisse à chaque échantillon quand on arrête un son : silence en 100 ms environ.
-const EXTINCTION: f32 = 0.9985;
 const INAUDIBLE: f32 = 0.001;
 const GLISSEMENT_VOLUME: f32 = 0.002;
+/// Une ambiance arrive et repart doucement. Un son bref part tout de suite.
+const ARRIVEE_AMBIANCE: Millisecondes = Millisecondes(250.0);
+const DEPART_AMBIANCE: Millisecondes = Millisecondes(900.0);
+const DEPART_BREF: Millisecondes = Millisecondes(280.0);
+/// Fondu là où la personne a coupé dans son enregistrement.
+const COUPE: Millisecondes = Millisecondes(15.0);
+/// La fin d'une boucle se fond dans son début : la reprise ne s'entend pas.
+const RACCORD: Millisecondes = Millisecondes(40.0);
+
+/// Tout ce qu'il faut pour lancer un bruitage.
+pub struct Depart {
+    pub id: String,
+    pub son: Echantillon,
+    /// La partie à faire entendre.
+    pub plage: Range<usize>,
+    pub volume: f32,
+    pub boucle: bool,
+    /// Dans le casque seulement : le jeu ne l'entend pas.
+    pub pour_moi: bool,
+}
+
+impl Depart {
+    pub fn new(id: impl Into<String>, son: Echantillon) -> Self {
+        Self {
+            id: id.into(),
+            plage: 0..son.len(),
+            son,
+            volume: 1.0,
+            boucle: false,
+            pour_moi: false,
+        }
+    }
+}
+
+/// Ce que l'écran sait d'un bruitage en cours.
+#[derive(Clone, Default, Debug, PartialEq)]
+pub struct EnCours {
+    pub id: String,
+    /// Échantillons déjà lus, et longueur de la partie lue.
+    pub position: usize,
+    pub longueur: usize,
+    pub boucle: bool,
+    pub pour_moi: bool,
+}
+
+impl EnCours {
+    pub fn avancement(&self) -> f32 {
+        self.position as f32 / self.longueur.max(1) as f32
+    }
+}
 
 pub struct Lecture {
-    id: String,
-    son: Echantillon,
+    depart: Depart,
     position: usize,
+    /// Volume du moment, qui rejoint doucement celui demandé.
     volume: f32,
-    volume_voulu: f32,
-    boucle: bool,
-    arretee: bool,
+    arrivee: f32,
+    pas_arrivee: f32,
+    raccord: usize,
+    /// Baisse à chaque échantillon, une fois le son arrêté.
+    extinction: Option<f32>,
+}
+
+/// Baisse par échantillon qui mène au silence dans ce délai.
+fn extinction(duree: Millisecondes) -> f32 {
+    INAUDIBLE.powf(1.0 / duree.echantillons())
 }
 
 impl Lecture {
+    fn new(mut depart: Depart) -> Self {
+        depart.plage.end = depart.plage.end.min(depart.son.len());
+        depart.plage.start = depart.plage.start.min(depart.plage.end);
+        let coupe = depart.plage.start > 0;
+        let arrivee = match (depart.boucle, coupe) {
+            (true, _) => Some(ARRIVEE_AMBIANCE),
+            (false, true) => Some(COUPE),
+            (false, false) => None,
+        };
+        Self {
+            position: depart.plage.start,
+            volume: depart.volume,
+            arrivee: if arrivee.is_some() { 0.0 } else { 1.0 },
+            pas_arrivee: arrivee.map_or(0.0, |duree| 1.0 / duree.echantillons()),
+            raccord: (RACCORD.echantillons() as usize).min(depart.plage.len() / 4),
+            extinction: None,
+            depart,
+        }
+    }
+
     fn finie(&self) -> bool {
-        self.position >= self.son.len()
+        self.position >= self.depart.plage.end
+    }
+
+    fn arreter(&mut self, duree: Millisecondes) {
+        if self.extinction.is_none() {
+            self.extinction = Some(extinction(duree));
+        }
+    }
+
+    /// L'échantillon à cette place, bords adoucis.
+    fn lire(&self) -> f32 {
+        let Depart { son, plage, .. } = &self.depart;
+        let x = son[self.position];
+        let reste = plage.end - self.position;
+        if self.depart.boucle && reste <= self.raccord {
+            let part = 1.0 - reste as f32 / self.raccord as f32;
+            let reprise = son[plage.start + self.raccord - reste];
+            return x + (reprise - x) * part;
+        }
+        if !self.depart.boucle && plage.end < son.len() {
+            return x * (reste as f32 / COUPE.echantillons()).min(1.0);
+        }
+        x
     }
 
     fn avancer(&mut self) -> f32 {
-        let Some(son) = self.son.get(self.position) else {
+        if self.finie() {
             return 0.0;
-        };
-        let x = son * self.volume;
+        }
+        let x = self.lire() * self.volume * self.arrivee;
+        self.arrivee = (self.arrivee + self.pas_arrivee).min(1.0);
         self.position += 1;
         // Même arrêtée, une boucle continue de tourner le temps de s'éteindre.
-        if self.boucle && self.finie() {
-            self.position = 0;
+        if self.depart.boucle && self.finie() {
+            self.position = self.depart.plage.start + self.raccord;
         }
-        if self.arretee {
-            self.volume *= EXTINCTION;
+        if let Some(extinction) = self.extinction {
+            self.volume *= extinction;
             if self.volume < INAUDIBLE {
-                self.position = self.son.len();
+                self.position = self.depart.plage.end;
             }
         } else {
-            self.volume += GLISSEMENT_VOLUME * (self.volume_voulu - self.volume);
+            self.volume += GLISSEMENT_VOLUME * (self.depart.volume - self.volume);
         }
         x
     }
@@ -53,38 +153,25 @@ impl Lecture {
 pub struct Table {
     lectures: Vec<Lecture>,
     /// Textes déjà réservés, pour publier la liste sans rien allouer.
-    noms_libres: Vec<String>,
+    libres: Vec<EnCours>,
 }
 
 impl Table {
     pub fn new() -> Self {
+        let reserve = || EnCours {
+            id: String::with_capacity(NOM_MAX),
+            ..EnCours::default()
+        };
         Self {
             lectures: Vec::with_capacity(LECTURES_MAX),
-            noms_libres: (0..LECTURES_MAX)
-                .map(|_| String::with_capacity(NOM_MAX))
-                .collect(),
+            libres: (0..LECTURES_MAX).map(|_| reserve()).collect(),
         }
     }
 
     /// Un son relancé repart du début ; le passage d'avant s'éteint en fondu.
-    pub fn jouer(
-        &mut self,
-        id: String,
-        son: Echantillon,
-        volume: f32,
-        boucle: bool,
-        reception: &mut Reception,
-    ) {
-        self.arreter(Some(&id));
-        let lecture = Lecture {
-            id,
-            son,
-            position: 0,
-            volume,
-            volume_voulu: volume,
-            boucle,
-            arretee: false,
-        };
+    pub fn jouer(&mut self, depart: Depart, reception: &mut Reception) {
+        self.arreter(&depart.id);
+        let lecture = Lecture::new(depart);
         if self.lectures.len() < LECTURES_MAX {
             self.lectures.push(lecture);
         } else {
@@ -93,22 +180,38 @@ impl Table {
     }
 
     pub fn regler_volume(&mut self, id: &str, volume: f32) {
-        for lecture in self.lectures.iter_mut().filter(|l| l.id == id) {
-            lecture.volume_voulu = volume;
+        for lecture in self.lectures.iter_mut().filter(|l| l.depart.id == id) {
+            lecture.depart.volume = volume;
         }
     }
 
-    /// Sans identifiant, arrête tout.
-    pub fn arreter(&mut self, id: Option<&str>) {
-        for lecture in &mut self.lectures {
-            lecture.arretee |= id.is_none_or(|id| id == lecture.id);
+    pub fn arreter(&mut self, id: &str) {
+        for lecture in self.lectures.iter_mut().filter(|l| l.depart.id == id) {
+            lecture.arreter(if lecture.depart.boucle {
+                DEPART_AMBIANCE
+            } else {
+                DEPART_BREF
+            });
         }
     }
 
-    pub fn traiter(&mut self, sortie: &mut [f32], reception: &mut Reception) {
-        sortie.fill(0.0);
+    pub fn tout_arreter(&mut self) {
         for lecture in &mut self.lectures {
-            for x in sortie.iter_mut() {
+            lecture.arreter(DEPART_BREF);
+        }
+    }
+
+    /// Remplit ce que tout le monde entend, et ce qui reste dans le casque.
+    pub fn traiter(&mut self, tous: &mut [f32], pour_moi: &mut [f32], reception: &mut Reception) {
+        tous.fill(0.0);
+        pour_moi.fill(0.0);
+        for lecture in &mut self.lectures {
+            let sortie = if lecture.depart.pour_moi {
+                &mut *pour_moi
+            } else {
+                &mut *tous
+            };
+            for x in sortie {
                 *x += lecture.avancer();
             }
         }
@@ -127,18 +230,22 @@ impl Table {
         let Ok(mut liste) = partage.jouent.try_lock() else {
             return;
         };
-        let audibles = self.lectures.iter().filter(|l| !l.arretee).count();
+        let audible = |l: &&Lecture| l.extinction.is_none();
+        let audibles = self.lectures.iter().filter(audible).count();
         while liste.len() > audibles {
-            self.noms_libres.extend(liste.pop().map(|(nom, _)| nom));
+            self.libres.extend(liste.pop());
         }
         while liste.len() < audibles {
-            liste.push((self.noms_libres.pop().unwrap_or_default(), 0.0));
+            liste.push(self.libres.pop().unwrap_or_default());
         }
-        let en_cours = self.lectures.iter().filter(|l| !l.arretee);
-        for ((nom, avancement), lecture) in liste.iter_mut().zip(en_cours) {
-            nom.clear();
-            nom.push_str(&lecture.id);
-            *avancement = lecture.position as f32 / lecture.son.len() as f32;
+        for (place, lecture) in liste.iter_mut().zip(self.lectures.iter().filter(audible)) {
+            let depart = &lecture.depart;
+            place.id.clear();
+            place.id.push_str(&depart.id);
+            place.position = lecture.position - depart.plage.start;
+            place.longueur = depart.plage.len();
+            place.boucle = depart.boucle;
+            place.pour_moi = depart.pour_moi;
         }
     }
 }

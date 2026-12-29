@@ -1,7 +1,10 @@
 //! Le fil tendu entre l'appli et le fil audio : les ordres partent dans un sens, ce qui ne sert
 //! plus revient dans l'autre. Le fil audio n'a ainsi jamais de mémoire à libérer lui-même.
-use super::bruitages::Lecture as Bruitage;
-use crate::{effets::Chaine, noeuds::Recette, phrase, sons::Echantillon};
+use super::{
+    bruitages::{Depart, Lecture as Bruitage},
+    prise::Source,
+};
+use crate::{effets::Chaine, noeuds::Recette, phrase};
 use ringbuf::{HeapCons, HeapProd, HeapRb, traits::*};
 
 /// Bien plus que ce qu'on peut cliquer entre deux passages du fil audio.
@@ -12,18 +15,17 @@ pub enum Ordre {
     Voix(Box<Chaine>),
     /// Même chaîne, réglages changés en direct.
     Regler(Recette),
-    Jouer {
-        id: String,
-        son: Echantillon,
-        volume: f32,
-        boucle: bool,
-    },
+    Jouer(Depart),
     Volume {
         id: String,
         volume: f32,
     },
-    /// Arrête un bruitage, ou tous.
-    Arreter(Option<String>),
+    Arreter(String),
+    ToutArreter,
+    /// Commence à enregistrer un bruitage dans cette réserve, prête d'avance.
+    EnregistrerBruitage(Source, Vec<f32>),
+    /// Arrête l'enregistrement et rend le bruitage dans `Partage::prise_faite`.
+    FinBruitage,
     /// Commence à enregistrer la phrase témoin dans cette réserve, prête d'avance.
     Enregistrer(Vec<f32>),
     /// Arrête l'enregistrement et rend la phrase dans `Partage::phrase_dite`.

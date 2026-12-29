@@ -6,6 +6,8 @@ mod reglages;
 mod vide;
 mod voix;
 
+#[cfg(not(windows))]
+pub use bruitages::Filtre as FiltreBruitages;
 pub use bruitages::PageBruitages;
 pub use reglages::afficher as reglages;
 pub use voix::PageVoix;

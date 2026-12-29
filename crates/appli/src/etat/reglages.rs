@@ -31,6 +31,9 @@ pub struct Son {
     pub nom: String,
     /// Nom de la copie dans le dossier `sons`.
     pub fichier: String,
+    /// Partie gardée du son, en secondes : début et fin. Rien pour le garder entier.
+    #[serde(default)]
+    pub coupe: Option<(f32, f32)>,
 }
 
 /// Les noms des champs sont ceux du fichier : les changer ferait perdre des réglages.
@@ -65,10 +68,15 @@ pub struct Reglages {
     /// Note habituelle de la personne, en hertz. 0 tant qu'elle n'est pas connue.
     pub ma_note: f32,
     pub favoris: Vec<String>,
+    pub favoris_sons: Vec<String>,
     pub sons: Vec<Son>,
     pub vol_son: HashMap<String, f32>,
     /// Bruitages dont la boucle est inversée par rapport à d'habitude.
     pub boucles: Vec<String>,
+    /// Un bruitage lancé arrête le précédent, sauf les ambiances.
+    pub un_son_a_la_fois: bool,
+    /// Enregistrer ses bruitages avec la voix choisie, et non la vraie.
+    pub prise_transformee: bool,
     pub touches: Vec<(Action, Touche)>,
     /// Micro et sortie de Windows avant l'arrivée du câble, pour les remettre s'il a pris leur place.
     pub avant_cable: Option<(String, String)>,
@@ -103,9 +111,12 @@ impl Default for Reglages {
             retouches: HashMap::new(),
             ma_note: 0.0,
             favoris: vec![],
+            favoris_sons: vec![],
             sons: vec![],
             vol_son: HashMap::new(),
             boucles: vec![],
+            un_son_a_la_fois: false,
+            prise_transformee: false,
             touches: vec![],
             avant_cable: None,
             maj_auto: true,

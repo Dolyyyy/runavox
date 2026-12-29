@@ -1,123 +1,192 @@
-//! La table de bruitages : sons livrés et sons ajoutés par la personne.
-use super::{
-    Etat, nouvel_id,
-    reglages::{Action, Son},
-};
+//! Lancer et arrêter les bruitages, livrés ou ajoutés.
+use super::{Etat, reglages::Action};
 use crate::{
-    coeur::{Ordre, verrou},
-    sons,
+    coeur::{Depart, EnCours, Ordre, verrou},
+    sons::{self, Echantillon},
 };
-use std::{
-    path::{Path, PathBuf},
-    sync::Arc,
-};
+use runavox_moteur::unites::Secondes;
+use std::{ops::Range, sync::Arc};
 
-const NOM_MAX: usize = 28;
+/// Un son plus court est déjà fini quand on veut l'arrêter : un second clic le relance.
+const BREF: Secondes = Secondes(2.0);
+
+/// Qui entend le bruitage.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Public {
+    ToutLeMonde,
+    /// Essayer un son sans que le jeu l'entende.
+    MoiSeul,
+}
 
 /// Les ambiances (`l-`) tournent en boucle d'office ; les réglages notent les exceptions.
 fn en_boucle(id: &str, inverses: &[String]) -> bool {
-    id.starts_with("l-") != inverses.iter().any(|inverse| inverse == id)
+    sons::est_ambiance(id) != inverses.iter().any(|inverse| inverse == id)
+}
+
+/// Vrai si un nouveau clic doit arrêter ce son plutôt que le relancer.
+pub fn s_arrete_au_clic(en_cours: &EnCours) -> bool {
+    en_cours.boucle || en_cours.longueur as f32 >= BREF.echantillons()
 }
 
 impl Etat {
-    /// Prépare tous les sons au démarrage, pour qu'ils partent au premier clic.
+    /// Prépare au démarrage les sons qu'on lancera sûrement : ceux de la personne, ses favoris et
+    /// ceux qui ont un raccourci. Les autres se préparent au premier clic, en quelques centièmes.
     pub(super) fn charger_sons(&self) {
-        for livre in sons::LIVRES {
-            let son = Arc::new(sons::fabriquer(livre.id));
-            verrou(&self.banque).insert(livre.id.into(), son);
-        }
         let ajoutes = self.r().sons.clone();
         for ajoute in ajoutes {
             if let Ok(son) = sons::charger(&self.dossier.son(&ajoute.fichier)) {
                 verrou(&self.banque).insert(ajoute.id, Arc::new(son));
             }
         }
+        for id in self.preferes() {
+            self.son(&id);
+        }
         self.repeindre();
     }
 
-    /// Joue un son. Un son en boucle qui tourne déjà s'arrête.
-    pub fn jouer(&self, id: &str) {
+    fn preferes(&self) -> Vec<String> {
+        let reglages = self.r();
+        let raccourcis = reglages.touches.iter().filter_map(|(action, _)| {
+            if let Action::Son(id) = action {
+                Some(id.clone())
+            } else {
+                None
+            }
+        });
+        reglages
+            .favoris_sons
+            .iter()
+            .cloned()
+            .chain(raccourcis)
+            .collect()
+    }
+
+    /// Un son prêt à jouer. Rien s'il n'existe pas ou n'est pas encore chargé.
+    pub fn son(&self, id: &str) -> Option<Echantillon> {
         let pret = verrou(&self.banque).get(id).cloned();
-        let livre = || sons::LIVRES.iter().any(|livre| livre.id == id);
-        let Some(son) = pret.or_else(|| livre().then(|| Arc::new(sons::fabriquer(id)))) else {
+        if pret.is_some() || !sons::LIVRES.iter().any(|livre| livre.id == id) {
+            return pret;
+        }
+        let son = Arc::new(sons::fabriquer(id));
+        verrou(&self.banque).insert(id.into(), son.clone());
+        Some(son)
+    }
+
+    fn en_cours(&self, id: &str) -> Option<EnCours> {
+        let jouent = verrou(&self.partage.jouent);
+        jouent.iter().find(|en_cours| en_cours.id == id).cloned()
+    }
+
+    /// Un clic : lance le son, ou l'arrête s'il joue déjà.
+    pub fn jouer(&self, id: &str, public: Public) {
+        match self.en_cours(id) {
+            Some(en_cours) if s_arrete_au_clic(&en_cours) => self.arreter_son(id),
+            Some(_) | None => self.lancer(id, public),
+        }
+    }
+
+    pub fn arreter_son(&self, id: &str) {
+        self.ordre(Ordre::Arreter(id.into()));
+    }
+
+    /// Lance un son depuis le début, même s'il joue déjà.
+    pub fn lancer(&self, id: &str, public: Public) {
+        if !verrou(&self.audio).marche {
+            self.dire("Le son est arrêté : regarde dans les réglages");
+            return;
+        }
+        let Some(son) = self.son(id) else {
             self.dire("Ce son n'est pas encore chargé");
             return;
         };
-        let (volume, boucle) = {
+        let depart = {
             let reglages = self.r();
-            (
-                reglages.vol_son.get(id).copied().unwrap_or(1.0),
-                en_boucle(id, &reglages.boucles),
-            )
+            let coupe = reglages.sons.iter().find(|ajoute| ajoute.id == id);
+            Depart {
+                plage: plage(coupe.and_then(|ajoute| ajoute.coupe), son.len()),
+                volume: reglages.vol_son.get(id).copied().unwrap_or(1.0),
+                boucle: en_boucle(id, &reglages.boucles),
+                pour_moi: public == Public::MoiSeul,
+                ..Depart::new(id, son)
+            }
         };
-        let tourne = verrou(&self.partage.jouent)
-            .iter()
-            .any(|(nom, _)| nom == id);
-        self.ordre(if boucle && tourne {
-            Ordre::Arreter(Some(id.into()))
-        } else {
-            Ordre::Jouer {
-                id: id.into(),
-                son,
-                volume,
-                boucle,
-            }
-        });
+        self.prevenir_si_inaudible(&depart);
+        self.faire_place(&depart);
+        self.ordre(Ordre::Jouer(depart));
     }
 
-    pub fn ajouter_sons(self: &Arc<Self>, fichiers: Vec<PathBuf>) {
-        let etat = self.clone();
-        std::thread::spawn(move || {
-            let mut ajoutes = 0;
-            for fichier in fichiers {
-                match etat.ajouter_son(&fichier) {
-                    Ok(()) => ajoutes += 1,
-                    Err(erreur) => etat.dire(erreur),
-                }
-            }
-            if ajoutes > 0 {
-                etat.sauver();
-                etat.dire(match ajoutes {
-                    1 => "Son ajouté".to_string(),
-                    _ => format!("{ajoutes} sons ajoutés"),
-                });
-            }
-        });
-    }
-
-    fn ajouter_son(&self, source: &Path) -> Result<(), String> {
-        let nom: String = source
-            .file_stem()
-            .map(|nom| nom.to_string_lossy().chars().take(NOM_MAX).collect())
-            .unwrap_or_default();
-        let son = sons::charger(source).map_err(|erreur| format!("{nom} : {erreur}"))?;
-        let id = nouvel_id("u");
-        let extension = source.extension().and_then(|e| e.to_str()).unwrap_or("son");
-        let fichier = format!("{id}.{extension}");
-        std::fs::copy(source, self.dossier.son(&fichier))
-            .map_err(|_| format!("{nom} : impossible de copier ce son"))?;
-        verrou(&self.banque).insert(id.clone(), Arc::new(son));
-        self.r().sons.push(Son { id, nom, fichier });
-        Ok(())
-    }
-
-    pub fn supprimer_son(&self, id: &str) {
-        self.ordre(Ordre::Arreter(Some(id.into())));
-        let retire = {
-            let mut reglages = self.r();
-            reglages.vol_son.remove(id);
-            reglages.boucles.retain(|boucle| boucle != id);
-            reglages
-                .touches
-                .retain(|(action, _)| *action != Action::Son(id.into()));
-            let rang = reglages.sons.iter().position(|son| son.id == id);
-            rang.map(|rang| reglages.sons.remove(rang))
-        };
-        if let Some(son) = retire {
-            let _ = std::fs::remove_file(self.dossier.son(&son.fichier));
+    /// Sans ce message, on croit que le son est parti alors que personne ne l'entend.
+    fn prevenir_si_inaudible(&self, depart: &Depart) {
+        let envoyes = self.r().sons_micro;
+        if depart.volume <= 0.0 {
+            self.dire("Le volume de ce son est à zéro : remonte-le sur sa tuile");
+        } else if !envoyes && !depart.pour_moi {
+            self.dire("Toi seul entends ce son : l'envoi dans le jeu est coupé");
         }
-        verrou(&self.banque).remove(id);
+    }
+
+    /// Le jeu entend de nouveau les bruitages.
+    pub fn envoyer_les_bruitages(&self) {
+        self.r().sons_micro = true;
+        self.appliquer();
+    }
+
+    /// « Un son à la fois » : le précédent s'arrête. Les ambiances restent derrière.
+    fn faire_place(&self, depart: &Depart) {
+        if !self.r().un_son_a_la_fois || depart.boucle {
+            return;
+        }
+        let jouent = self.lire(&self.partage.jouent);
+        for en_cours in jouent.into_iter().filter(|en_cours| !en_cours.boucle) {
+            self.ordre(Ordre::Arreter(en_cours.id));
+        }
+    }
+
+    pub fn basculer_son_favori(&self, id: &str) {
+        {
+            let favoris = &mut self.r().favoris_sons;
+            if favoris.iter().any(|favori| favori == id) {
+                favoris.retain(|favori| favori != id);
+            } else {
+                favoris.push(id.into());
+            }
+        }
         self.sauver();
+    }
+
+    /// Fait tourner un son en boucle, ou plus.
+    pub fn basculer_boucle(&self, id: &str) {
+        let tournait = {
+            let boucles = &mut self.r().boucles;
+            let tournait = en_boucle(id, boucles);
+            if boucles.iter().any(|inverse| inverse == id) {
+                boucles.retain(|inverse| inverse != id);
+            } else {
+                boucles.push(id.into());
+            }
+            tournait
+        };
+        if tournait {
+            self.arreter_son(id);
+        }
+        self.sauver();
+    }
+
+    pub fn tourne_en_boucle(&self, id: &str) -> bool {
+        en_boucle(id, &self.r().boucles)
+    }
+}
+
+/// La partie à jouer, en échantillons, d'une coupe donnée en secondes.
+fn plage(coupe: Option<(f32, f32)>, longueur: usize) -> Range<usize> {
+    let Some((debut, fin)) = coupe else {
+        return 0..longueur;
+    };
+    let place = |secondes: f32| (Secondes(secondes.max(0.0)).echantillons() as usize).min(longueur);
+    if place(debut) < place(fin) {
+        place(debut)..place(fin)
+    } else {
+        0..longueur
     }
 }
 
@@ -131,5 +200,27 @@ mod tests {
         assert!(!en_boucle("s-gong", &[]));
         assert!(!en_boucle("l-pluie", &["l-pluie".into()]));
         assert!(en_boucle("s-gong", &["s-gong".into()]));
+    }
+
+    #[test]
+    fn une_coupe_impossible_laisse_le_son_entier() {
+        assert_eq!(plage(None, 100), 0..100);
+        assert_eq!(plage(Some((0.0, 0.001)), 100), 0..48);
+        assert_eq!(plage(Some((0.001, 9.0)), 100), 48..100);
+        for coupe in [(5.0, 6.0), (1.0, 0.5), (f32::NAN, f32::NAN)] {
+            assert_eq!(plage(Some(coupe), 100), 0..100, "{coupe:?}");
+        }
+    }
+
+    #[test]
+    fn un_son_tres_court_se_relance_au_lieu_de_s_arreter() {
+        let en_cours = |longueur, boucle| EnCours {
+            longueur,
+            boucle,
+            ..EnCours::default()
+        };
+        assert!(!s_arrete_au_clic(&en_cours(48_000, false)));
+        assert!(s_arrete_au_clic(&en_cours(48_000, true)));
+        assert!(s_arrete_au_clic(&en_cours(48_000 * 3, false)));
     }
 }

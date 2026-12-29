@@ -1,23 +1,17 @@
-//! Table de bruitages : sons enregistrés (domaine public), sons calculés par l'appli et
-//! fichiers ajoutés par l'utilisateur.
-use crate::{
-    effets::Chaine,
-    noeuds::ecrite,
-    unites::{Millisecondes, Secondes},
-};
+//! Table de bruitages : de vrais enregistrements du domaine public, et les fichiers ajoutés par
+//! l'utilisateur.
+use crate::unites::{Decibels, Millisecondes};
 use std::{
     collections::HashMap,
-    iter,
     path::Path,
     sync::{Arc, LazyLock, Mutex, PoisonError},
 };
 
 mod decodage;
 mod liste;
-mod synthese;
 
 pub use decodage::{ErreurSon, lire};
-pub use liste::{Bruit, CATEGORIES, LIVRES};
+pub use liste::{Bruit, LIVRES, Rayon};
 
 /// Un son prêt à jouer, en mono à 48 kHz, partagé sans copie avec le fil audio.
 pub type Echantillon = Arc<Vec<f32>>;
@@ -30,6 +24,9 @@ const VOLUME_BRUITAGE: f32 = 0.22;
 const CRETE_MAX: f32 = 0.85;
 /// En dessous, c'est du silence : l'amplifier ne donnerait que du souffle.
 const SILENCE: f32 = 1e-5;
+
+/// Par rapport au plus fort d'un fichier, ce qu'on n'entend plus au début ni à la fin.
+const PRESQUE_RIEN: Decibels = Decibels(-50.0);
 
 include!(concat!(env!("OUT_DIR"), "/sons.rs"));
 
@@ -58,45 +55,47 @@ pub fn matiere(id: &str) -> Echantillon {
     son
 }
 
-/// Prépare un bruitage livré : le calcule ou le décode, le place dans une salle et règle son
-/// volume. Vide si l'identifiant est inconnu.
+/// Décode un bruitage livré et règle son volume. Vide si l'identifiant est inconnu.
 #[must_use]
 pub fn fabriquer(id: &str) -> Vec<f32> {
-    let Some(mut son) = synthese::calculer(id).or_else(|| embarque(id)) else {
-        return Vec::new();
-    };
-    if let Some(salle) = salle(id) {
-        let queue = Secondes(1.6).echantillons() as usize;
-        son.extend(iter::repeat_n(0.0, queue));
-        Chaine::new(&ecrite(salle).unwrap_or_default()).traiter(&mut son);
-    }
+    let mut son = embarque(id).unwrap_or_default();
     normaliser(&mut son);
+    if !est_ambiance(id) {
+        adoucir_la_fin(&mut son);
+    }
     son
 }
 
-/// Les sons secs reçoivent un peu de salle : ils sonnent enfin dans un château.
-fn salle(id: &str) -> Option<&'static str> {
-    match id {
-        "s-carillon" | "s-cor" | "s-tambour" | "s-orgue" | "s-hibou" | "s-impact" | "s-sort" => {
-            Some("salle f=0.4 t=0.8")
-        }
-        // Ceux-là résonnent déjà, ou se passent dehors.
-        "s-cloche" | "s-gong" | "s-vent" | "s-coeur" | "s-tension" | "s-transplanage"
-        | "s-tonnerre" => None,
-        ambiance if ambiance.starts_with("l-") => None,
-        _ => Some("salle f=0.28 t=0.6 c=0.5 d=15"),
-    }
+/// Une ambiance tourne en boucle : sa fin s'enchaîne déjà avec son début.
+#[must_use]
+pub fn est_ambiance(id: &str) -> bool {
+    id.starts_with("l-")
 }
 
 /// Lit un fichier son (mp3, wav, ogg, flac, m4a), en mono à 48 kHz, 3 minutes au plus, au même
-/// volume que les bruitages livrés.
+/// volume que les bruitages livrés. Le silence du début et de la fin est enlevé : le son part au
+/// moment du clic.
 ///
 /// # Errors
 /// Quand le fichier n'existe pas ou ne contient pas de son lisible.
 pub fn charger(chemin: &Path) -> Result<Vec<f32>, ErreurSon> {
-    let mut son = lire(chemin)?;
+    let mut son = sans_silence(lire(chemin)?);
     normaliser(&mut son);
+    adoucir_la_fin(&mut son);
     Ok(son)
+}
+
+fn sans_silence(mut son: Vec<f32>) -> Vec<f32> {
+    let crete = son.iter().fold(0f32, |max, x| max.max(x.abs()));
+    let audible = |x: &f32| x.abs() > (crete * PRESQUE_RIEN.gain()).max(SILENCE);
+    let (Some(debut), Some(fin)) = (son.iter().position(audible), son.iter().rposition(audible))
+    else {
+        return son;
+    };
+    let marge = Millisecondes(10.0).echantillons() as usize;
+    son.truncate(fin + marge);
+    son.drain(..debut.saturating_sub(marge));
+    son
 }
 
 /// Même volume ressenti pour tous les sons, sans jamais dépasser.
@@ -111,11 +110,16 @@ fn normaliser(son: &mut [f32]) {
         .map(volume_moyen)
         .fold(SILENCE, f32::max);
     let gain = (VOLUME_BRUITAGE / plus_fort).min(CRETE_MAX / crete);
-    // La fin est adoucie : un son coupé net claque.
+    for echantillon in son {
+        *echantillon *= gain;
+    }
+}
+
+/// Un son coupé net claque.
+fn adoucir_la_fin(son: &mut [f32]) {
     let fondu = Millisecondes(10.0).echantillons();
-    let longueur = son.len();
-    for (place, echantillon) in son.iter_mut().enumerate() {
-        *echantillon *= gain * ((longueur - place) as f32 / fondu).min(1.0);
+    for (reste, echantillon) in son.iter_mut().rev().enumerate().take(fondu as usize) {
+        *echantillon *= reste as f32 / fondu;
     }
 }
 
@@ -145,7 +149,22 @@ mod tests {
             assert!(crete <= CRETE_MAX + 1e-3, "{} : crête {crete}", bruit.id);
             assert!(crete > 0.1, "{} : crête {crete}", bruit.id);
             let fin = son.last().copied().unwrap_or_default();
-            assert!(fin.abs() < 0.01, "{} finit sur {fin}", bruit.id);
+            let douce = est_ambiance(bruit.id) || fin.abs() < 1e-3;
+            assert!(douce, "{} finit sur {fin}", bruit.id);
+        }
+    }
+
+    /// Le lecteur fond les 40 dernières millisecondes d'une boucle dans les 40 premières. Quand
+    /// elles sont identiques, la reprise est inaudible.
+    #[test]
+    fn une_ambiance_finit_comme_elle_commence() {
+        let raccord = Millisecondes(40.0).echantillons() as usize;
+        for bruit in LIVRES.iter().filter(|bruit| est_ambiance(bruit.id)) {
+            let son = fabriquer(bruit.id);
+            let (debut, fin) = (&son[..raccord], &son[son.len() - raccord..]);
+            let ecart: Vec<f32> = debut.iter().zip(fin).map(|(a, b)| a - b).collect();
+            let part = volume_moyen(&ecart) / volume_moyen(debut).max(SILENCE);
+            assert!(part < 0.5, "{} : écart {part}", bruit.id);
         }
     }
 
@@ -166,6 +185,17 @@ mod tests {
     fn une_matiere_n_est_decodee_qu_une_fois() {
         assert!(Arc::ptr_eq(&matiere("b-loup"), &matiere("b-loup")));
         assert!((volume_moyen(&matiere("b-loup")) - VOLUME_MATIERE).abs() < 1e-3);
+    }
+
+    #[test]
+    fn un_son_ajoute_part_au_moment_du_clic() {
+        let mut son = vec![0.0; 48_000];
+        son.extend([0.5; 4_800]);
+        son.extend([0.0; 48_000]);
+        let coupe = sans_silence(son);
+        assert!((4_800..=5_800).contains(&coupe.len()), "{}", coupe.len());
+        assert_eq!(sans_silence(vec![0.0; 100]).len(), 100);
+        assert!(sans_silence(vec![]).is_empty());
     }
 
     #[test]

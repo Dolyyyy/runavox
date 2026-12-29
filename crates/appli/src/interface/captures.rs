@@ -1,8 +1,9 @@
 //! Captures automatiques de chaque écran, pour vérifier l'interface sans Windows :
 //! `CAPTURE=dossier runavox` les écrit puis ferme l'appli.
-use super::{App, Page, fenetres::Fenetre, icones::png, recherche::Filtre};
+use super::{App, Page, fenetres::Fenetre, icones::png, pages::FiltreBruitages, recherche::Filtre};
 use crate::{
     coeur::Ordre,
+    etat::{Action, Public},
     maj,
     noeuds::Famille,
     voix::{self, Categorie, Voix},
@@ -102,16 +103,49 @@ const ETAPES: &[Etape] = &[
     Etape::new("phrase-lecture-petite", PETITE, |_| {}),
     Etape::new("phrase-options-petite", PETITE, |appli| {
         appli.contexte.etat.r().phrase_en_jeu = true;
-        appli.lecteur.montrer_options();
+        appli.lecteur.montrer_options(true);
     }),
     Etape::new("voix-grande", GRANDE, |appli| {
         appli.contexte.etat.r().phrase_en_jeu = false;
+        appli.lecteur.montrer_options(false);
         appli.contexte.etat.essayer("araignee");
     }),
     Etape::new("bruitages", NORMALE, |appli| {
         appli.contexte.etat.choisir("demon");
-        appli.contexte.etat.jouer("s-gong");
+        appli.contexte.etat.jouer("s-gong", Public::ToutLeMonde);
+        appli.contexte.etat.jouer("l-pluie", Public::MoiSeul);
+        appli.contexte.etat.basculer_son_favori("s-gong");
         appli.contexte.page = Page::Bruitages;
+    }),
+    Etape::new("bruitages-petits", PETITE, |appli| {
+        appli.contexte.etat.lancer("s-gong", Public::ToutLeMonde);
+    }),
+    Etape::new("bruitages-grands", GRANDE, |_| {}).survol(700.0, 400.0),
+    Etape::new("bruitages-pas-en-jeu", PETITE, |appli| {
+        appli.contexte.etat.r().sons_micro = false;
+    }),
+    Etape::new("bruitages-recherche", NORMALE, |appli| {
+        appli.contexte.etat.envoyer_les_bruitages();
+        appli.bruitages.recherche = "porte".into();
+    }),
+    Etape::new("bruitages-favoris-petits", PETITE, |appli| {
+        appli.bruitages.recherche.clear();
+        appli.bruitages.filtre = FiltreBruitages::Miens;
+    }),
+    Etape::new("son-avant", NORMALE, |appli| {
+        appli.contexte.etat.faire(&Action::StopSons, true);
+        appli.contexte.fenetre = Some(Fenetre::Enregistrer);
+    }),
+    Etape::new("son-pendant", NORMALE, |appli| {
+        appli.contexte.etat.enregistrer_bruitage();
+    })
+    .pose(PHRASE),
+    Etape::new("son-retouche", NORMALE, |appli| {
+        appli.contexte.etat.ordre(Ordre::FinBruitage);
+    })
+    .pose(80),
+    Etape::new("bruitages-miens", NORMALE, |appli| {
+        appli.contexte.fenetre = None;
     }),
     Etape::new("labo", NORMALE, |appli| appli.contexte.page = Page::Labo),
     Etape::new("labo-survol", NORMALE, |appli| {

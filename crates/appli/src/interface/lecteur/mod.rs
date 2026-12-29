@@ -1,7 +1,7 @@
 //! Le lecteur de la barre du bas : on enregistre une phrase une fois, puis on l'entend dans
 //! toutes les voix.
 pub mod ecoute;
-mod onde;
+pub mod onde;
 mod options;
 
 use super::{
@@ -70,8 +70,8 @@ impl Lecteur {
     }
 
     #[cfg(not(windows))]
-    pub(super) fn montrer_options(&mut self) {
-        self.options = true;
+    pub(super) fn montrer_options(&mut self, ouvertes: bool) {
+        self.options = ouvertes;
     }
 
     /// Refait la forme d'onde quand la phrase change.

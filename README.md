@@ -33,7 +33,7 @@ Clique sur une voix et parle. Les mises à jour se font toutes seules.
 - **Des voix prêtes à jouer**, réglables d'un curseur, avec un raccourci clavier pour chacune.
 - **La phrase témoin** : enregistre une phrase une fois, puis clique sur les voix. Chacune te la rejoue. Fini de répéter la même chose quarante fois dans ton micro.
 - **Le Labo** : branche les effets les uns derrière les autres et tourne les boutons pour fabriquer ta voix.
-- **Des bruitages et des ambiances** à lancer en jeu : cris, portes, cloches, pluie. Tu peux ajouter les tiens.
+- **Plus de cent bruitages et ambiances**, tous de vrais enregistrements : rires d'enfants, cris, portes, cloches, orage. Un clic lance, un autre arrête en douceur. Tu peux enregistrer les tiens ou ajouter tes fichiers (mp3, wav, ogg, flac, m4a).
 - **Les voix de la communauté** : un bouton pour proposer la tienne, et tout le monde la reçoit. Une voix se partage aussi par un simple code à coller.
 - **Léger et privé** : un seul exe, environ 40 ms de retard, et ta voix ne quitte jamais ton PC.
 

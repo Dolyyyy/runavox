@@ -1,5 +1,5 @@
 //! Les raccourcis clavier et souris, et ce qu'ils déclenchent.
-use super::{Etat, reglages::Action};
+use super::{Etat, Public, reglages::Action};
 use crate::{
     coeur::{Ordre, verrou},
     touches::{ECHAP, SUPPR, Touche},
@@ -88,9 +88,9 @@ impl Etat {
             Action::Muet => {
                 self.partage.muet.fetch_xor(true, Relaxed);
             }
-            Action::StopSons => self.ordre(Ordre::Arreter(None)),
+            Action::StopSons => self.ordre(Ordre::ToutArreter),
             Action::Hasard => return self.choisir_au_hasard(),
-            Action::Son(id) => return self.jouer(id),
+            Action::Son(id) => return self.jouer(id, Public::ToutLeMonde),
             Action::Voix(id) => {
                 let mut reglages = self.r();
                 if reglages.voix != *id || !reglages.actif {

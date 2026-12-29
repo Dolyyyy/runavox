@@ -6,6 +6,7 @@ mod bruitages;
 mod cartes;
 mod dossier;
 mod instance;
+mod mes_sons;
 mod phrase;
 mod raccourcis;
 mod reglages;
@@ -15,9 +16,11 @@ mod voix;
 #[cfg(test)]
 mod essais;
 
+pub use bruitages::{Public, s_arrete_au_clic};
 pub use dossier::{Dossier, ecrire_d_un_coup};
 pub use instance::Instance;
-pub use reglages::{Action, Reglages};
+pub use mes_sons::NOM_MAX as NOM_DE_SON_MAX;
+pub use reglages::{Action, Reglages, Son};
 
 use crate::{
     audio,
@@ -85,6 +88,10 @@ pub struct Etat {
     pub communaute: Mutex<Vec<Voix>>,
     pub maj: Mutex<Etape>,
     pub phrase: Mutex<Option<Arc<Vec<f32>>>>,
+    /// Bruitage tout juste enregistré : l'écran propose de le nommer et de le couper.
+    pub son_a_regler: Mutex<Option<String>>,
+    /// L'enregistrement qui finit ne doit pas être gardé.
+    prise_jetee: Mutex<bool>,
 }
 
 impl Etat {
@@ -113,6 +120,8 @@ impl Etat {
             communaute: Mutex::new(communaute::gardees(&dossier)),
             maj: Mutex::default(),
             phrase: Mutex::new(temoin::lire(&dossier.phrase()).map(Arc::new)),
+            son_a_regler: Mutex::default(),
+            prise_jetee: Mutex::default(),
             dossier,
         };
         if abimes {
@@ -154,6 +163,7 @@ impl Etat {
             commande.vider_rebuts();
         }
         self.ranger_phrase();
+        self.ranger_prise();
         self.retenir_note();
         self.ecrire();
         if instance::appelee(&self.dossier) {

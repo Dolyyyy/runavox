@@ -7,6 +7,7 @@ mod cadrans;
 mod captures;
 mod composants;
 mod embleme;
+mod en_cours;
 mod fenetres;
 mod fiche;
 mod icones;
@@ -171,14 +172,16 @@ impl eframe::App for App {
         self.panneaux(ui);
         fenetres::afficher(&ctx, &mut self.contexte);
         self.recevoir_fichiers(&ctx);
-        avis::afficher(&ctx, &self.contexte.etat);
+        let des_sons = en_cours::afficher(&ctx, &self.contexte);
+        avis::afficher(&ctx, &self.contexte.etat, des_sons);
         // Pendant qu'on écrit, une lettre n'est pas un raccourci.
         let saisie = ctx.egui_wants_keyboard_input();
         self.contexte.etat.saisie.store(saisie, Relaxed);
         #[cfg(not(windows))]
         self.photographier(&ctx);
         let devant = ctx.input(|entrees| entrees.focused) || cfg!(not(windows));
-        let vivants = self.contexte.niveaux.vivants();
+        let enregistre = self.contexte.etat.prise_en_cours().is_some();
+        let vivants = self.contexte.niveaux.vivants() || des_sons || enregistre;
         ctx.request_repaint_after(cadence(devant, vivants));
     }
 

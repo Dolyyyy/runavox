@@ -256,7 +256,7 @@ fn a_propos(ui: &mut Ui, contexte: &Contexte) {
 }
 
 const REMERCIEMENTS: &str = "Icônes : game-icons.net (Lorc, Delapouite, Skoll et autres), licence \
-    CC BY 3.0. Polices : Cinzel et Alegreya Sans, licence OFL. Cris de bêtes et bruitages \
-    enregistrés : OpenGameArt, domaine public (CC0), par rubberduck, starninjas, iletzy, darsycho, \
-    qubodup et d'autres. Micro virtuel : VB-CABLE, de VB-Audio, à soutenir par un don sur \
+    CC BY 3.0. Polices : Cinzel et Alegreya Sans, licence OFL. Bruitages, dans \
+    le domaine public : USC Optical Sound Effects Library, OpenGameArt (rubberduck, starninjas, \
+    iletzy, darsycho, qubodup et d'autres) et Wikimedia Commons. Micro virtuel : VB-CABLE, de VB-Audio, à soutenir par un don sur \
     vb-cable.com.";
