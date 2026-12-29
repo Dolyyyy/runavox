@@ -1,11 +1,15 @@
 //! Interrupteurs et compteurs partagés entre l'interface et le fil audio, sans jamais bloquer
 //! le son.
 use super::bruitages::LECTURES_MAX;
-use runavox_moteur::unites::{Decibels, Part};
+use runavox_moteur::unites::{Decibels, FREQUENCE, Part};
 use std::sync::{
     Arc, Mutex, MutexGuard, PoisonError,
     atomic::{AtomicBool, AtomicU32, Ordering::Relaxed},
 };
+
+/// Ce que les jauges perdent en une seconde de silence : assez vite pour suivre les mots, assez
+/// lentement pour que l'œil suive.
+const RETOMBEE: Decibels = Decibels(-40.0);
 
 /// Nombre à virgule lu et écrit sans verrou.
 struct Reel(AtomicU32);
@@ -102,7 +106,8 @@ impl Partage {
         self.seuil_porte.ecrire(seuil.0);
     }
 
-    /// Niveau du micro, pour le vumètre. Il redescend doucement.
+    /// Niveau du micro, pour les jauges. Il redescend doucement, à la même vitesse quel que soit
+    /// le nombre d'images par seconde à l'écran.
     pub fn niv_e(&self) -> f32 {
         self.niveau_entree.lire()
     }
@@ -110,12 +115,13 @@ impl Partage {
     pub fn niv_s(&self) -> f32 {
         self.niveau_sortie.lire()
     }
-    pub(super) fn noter_niveaux(&self, entree: f32, sortie: f32) {
-        const RETOMBEE: f32 = 0.9;
+    /// Le plus fort de ce qui vient de passer, et combien d'échantillons cela a duré.
+    pub(super) fn noter_niveaux(&self, entree: f32, sortie: f32, duree: usize) {
+        let retombee = Decibels(RETOMBEE.0 * duree as f32 / FREQUENCE).gain();
         self.niveau_entree
-            .ecrire(entree.max(self.niv_e() * RETOMBEE));
+            .ecrire(entree.max(self.niv_e() * retombee));
         self.niveau_sortie
-            .ecrire(sortie.max(self.niv_s() * RETOMBEE));
+            .ecrire(sortie.max(self.niv_s() * retombee));
     }
 
     /// Oublie ce que faisait l'ancien fil audio : après un débranchement, l'écran ne doit pas

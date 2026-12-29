@@ -19,7 +19,8 @@ mod theme;
 
 pub use embleme::{ico, icone_appli, logo};
 
-use crate::etat::Etat;
+use crate::{coeur::Partage, etat::Etat};
+use composants::part_du_niveau;
 use eframe::egui::{self, Color32, Frame, Margin, Panel, Ui};
 use fenetres::Fenetre;
 use icones::Icones;
@@ -40,7 +41,7 @@ enum Page {
     Reglages,
 }
 
-/// Niveaux du micro et de la sortie, qui retombent en douceur.
+/// Niveaux du micro et de la sortie. C'est le fil audio qui les fait retomber en douceur.
 #[derive(Clone, Copy, Default)]
 struct Niveaux {
     micro: f32,
@@ -48,11 +49,16 @@ struct Niveaux {
 }
 
 impl Niveaux {
-    const CHUTE: f32 = 0.88;
+    fn lire(partage: &Partage) -> Self {
+        Self {
+            micro: partage.niv_e(),
+            sortie: partage.niv_s(),
+        }
+    }
 
-    fn suivre(&mut self, micro: f32, sortie: f32) {
-        self.micro = micro.max(self.micro * Self::CHUTE);
-        self.sortie = sortie.max(self.sortie * Self::CHUTE);
+    /// Du son part vers le jeu : les jauges bougent.
+    fn vivants(self) -> bool {
+        part_du_niveau(self.sortie) > 0.0
     }
 }
 
@@ -161,10 +167,7 @@ impl App {
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-        let partage = &self.contexte.etat.partage;
-        self.contexte
-            .niveaux
-            .suivre(partage.niv_e(), partage.niv_s());
+        self.contexte.niveaux = Niveaux::lire(&self.contexte.etat.partage);
         self.panneaux(ui);
         fenetres::afficher(&ctx, &mut self.contexte);
         self.recevoir_fichiers(&ctx);
@@ -174,7 +177,9 @@ impl eframe::App for App {
         self.contexte.etat.saisie.store(saisie, Relaxed);
         #[cfg(not(windows))]
         self.photographier(&ctx);
-        ctx.request_repaint_after(cadence(&ctx));
+        let devant = ctx.input(|entrees| entrees.focused) || cfg!(not(windows));
+        let vivants = self.contexte.niveaux.vivants();
+        ctx.request_repaint_after(cadence(devant, vivants));
     }
 
     #[cfg(not(windows))]
@@ -188,10 +193,14 @@ impl eframe::App for App {
     }
 }
 
-/// 30 images par seconde au premier plan, presque rien derrière le jeu.
-fn cadence(ctx: &egui::Context) -> Duration {
-    let devant = ctx.input(|entrees| entrees.focused) || cfg!(not(windows));
-    Duration::from_millis(if devant { 33 } else { 400 })
+/// Fluide tant qu'il y a du son, même sur un second écran pendant qu'on joue ; presque rien quand
+/// personne ne parle derrière le jeu. Fenêtre réduite, rien n'est dessiné du tout.
+fn cadence(devant: bool, vivants: bool) -> Duration {
+    Duration::from_millis(match (devant, vivants) {
+        (true, true) => 16,
+        (true, false) | (false, true) => 33,
+        (false, false) => 150,
+    })
 }
 
 /// Le panneau de droite s'élargit avec la fenêtre, sans jamais étouffer la page.
@@ -223,11 +232,13 @@ mod tests {
     }
 
     #[test]
-    fn les_niveaux_montent_tout_de_suite_et_retombent_doucement() {
-        let mut niveaux = Niveaux::default();
-        niveaux.suivre(0.8, 0.0);
-        assert_eq!(niveaux.micro, 0.8);
-        niveaux.suivre(0.0, 0.0);
-        assert!((0.6..0.8).contains(&niveaux.micro));
+    fn les_jauges_restent_fluides_derriere_une_autre_fenetre() {
+        let parle = Niveaux {
+            micro: 0.3,
+            sortie: 0.3,
+        };
+        assert!(cadence(false, parle.vivants()) <= Duration::from_millis(33));
+        let silence = Niveaux::default();
+        assert!(cadence(false, silence.vivants()) >= Duration::from_millis(100));
     }
 }

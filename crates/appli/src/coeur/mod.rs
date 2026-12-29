@@ -135,7 +135,7 @@ impl Coeur {
         };
         let sortie = self.mixage.traiter(&sources, &self.partage, jeu, casque);
 
-        self.partage.noter_niveaux(entree, sortie);
+        self.partage.noter_niveaux(entree, sortie, longueur);
         self.temoin.publier(&self.partage, &mut self.reception);
         self.table.publier(&self.partage);
     }

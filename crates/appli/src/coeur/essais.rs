@@ -437,3 +437,21 @@ fn un_micro_faible_arrive_aussi_fort_qu_un_bon_micro() {
     assert!((normal - faible).abs() < 4.0, "{normal} dB et {faible} dB");
     assert!(arrive(Decibels(-15.0), false) < normal - 12.0);
 }
+
+#[test]
+fn les_jauges_retombent_a_la_meme_vitesse_quels_que_soient_les_paquets() {
+    let apres_un_silence = |paquet: usize| {
+        let mut banc = Banc::new();
+        banc.parler(0.5);
+        let avant = Decibels::depuis_gain(banc.partage.niv_e()).0;
+        for bloc in vec![0.0; SECONDE / 2].chunks(paquet) {
+            let (mut jeu, mut casque) = (vec![0.0; bloc.len()], vec![0.0; bloc.len()]);
+            banc.coeur.traiter(bloc, &mut jeu, &mut casque);
+        }
+        avant - Decibels::depuis_gain(banc.partage.niv_e()).0
+    };
+    for paquet in [128, 480, 960] {
+        let chute = apres_un_silence(paquet);
+        assert!((chute - 20.0).abs() < 1.0, "{chute} dB par {paquet}");
+    }
+}

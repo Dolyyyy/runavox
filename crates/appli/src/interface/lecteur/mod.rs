@@ -21,13 +21,16 @@ use eframe::egui::{
     RectAlign, Response, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2, pos2, vec2,
 };
 use options::OptionPhrase;
-use std::sync::Arc;
+use runavox_moteur::unites::FREQUENCE;
+use std::sync::{Arc, atomic::Ordering::Relaxed};
 
 /// Au-delà, les trois interrupteurs tiennent dans la barre ; sinon, ils se rangent.
 const LARGEUR_CONFORT: f32 = 700.0;
 const HAUTEUR: f32 = 46.0;
 /// Crêtes gardées en mémoire, de quoi remplir un très grand écran.
 const FINESSE: usize = 800;
+/// En échantillons : trente barres par seconde pendant l'enregistrement.
+const DUREE_D_UNE_BARRE: usize = FREQUENCE as usize / 30;
 
 #[derive(Default)]
 pub struct Lecteur {
@@ -85,8 +88,12 @@ impl Lecteur {
             self.phrase = phrase;
         }
         if contexte.etat.etape_phrase() == Etape::Enregistre {
-            let niveau = part_du_niveau(contexte.etat.partage.niv_e());
-            self.direct.push(niveau);
+            let partage = &contexte.etat.partage;
+            // Selon le temps enregistré, et non le nombre d'images dessinées : l'onde défile
+            // toujours à la même vitesse.
+            let barres = partage.phrase_position.load(Relaxed) as usize / DUREE_D_UNE_BARRE;
+            let niveau = part_du_niveau(partage.niv_e());
+            self.direct.resize(barres, niveau);
         } else {
             self.direct.clear();
         }
