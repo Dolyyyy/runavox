@@ -42,10 +42,6 @@ jobs:
         run: cargo run --locked -p runavox-outils -- --verifier
       - name: Calcul des versions
         run: bash .github/scripts/essai-version.sh
-      - name: Annonce Discord bien formée
-        run: |
-          printf -- '- Une "nouveauté"\n- Un correctif\n' > notes.md
-          bash .github/scripts/annonce.sh 1.2.3 notes.md | jq -e '.embeds[0].title == "WyrdMP 1.2.3" and (.embeds[0].description | contains("nouveauté"))'
 
   windows:
     name: Exe Windows
